@@ -16,6 +16,7 @@ import LotsView from '../lots/LotsView';
 import ReservationsView from '../reservations/ReservationsView';
 import ActivityView from '../activity/ActivityView';
 import ControlSheetsView from '../controlSheets/ControlSheetsView';
+import RunfoodAdjustmentsView from '../runfoodAdjustments/RunfoodAdjustmentsView';
 import { can, ABILITIES } from '../../services/permissions';
 
 const renderPurchases = ({ user, onNavigate }) => (
@@ -112,6 +113,12 @@ const RENDERERS = {
   ),
   planillas: ({ onNavigate }) => (
     <ControlSheetsView onBack={() => onNavigate('overview')} />
+  ),
+  ajustes_runfood: ({ negociosParams, onNavigate }) => (
+    <RunfoodAdjustmentsView
+      initialDate={negociosParams?.fecha}
+      onBack={() => onNavigate('overview')}
+    />
   ),
 };
 

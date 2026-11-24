@@ -18,6 +18,8 @@ import { getStoredUser } from './apiClient';
  *   detalle y sin id abre la agenda del día (Brief 39p).
  * - 'mesas_abiertas': pestaña Más. Con `cash.review` y `params.fecha` abre el
  *   detalle del cierre de esa fecha; en otro caso abre Mesas abiertas (Brief 47p).
+ * - 'ajustes_runfood': pestaña Más, subvista Ajustes de RunFood; con
+ *   `params.fecha` abre la hoja de esa fecha (Brief 48p).
  */
 export const ALLOWED_SCREENS = new Set([
   'inventario',
@@ -36,6 +38,7 @@ export const ALLOWED_SCREENS = new Set([
   'activos',
   'reserva',
   'mesas_abiertas',
+  'ajustes_runfood',
 ]);
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -155,6 +158,12 @@ export const resolveNotificationRoute = (action, explicitParams = {}, userContex
         return { tab: 'mas', subView: 'cashclose', params };
       }
       return { tab: 'mas', subView: 'open_tables', params };
+    }
+
+    case 'ajustes_runfood': {
+      const fecha = cleanParams.fecha;
+      // Solo se acepta `fecha`; cualquier otro parámetro se descarta.
+      return { tab: 'mas', subView: 'ajustes_runfood', params: typeof fecha === 'string' ? { fecha } : {} };
     }
 
     case 'pedido':
