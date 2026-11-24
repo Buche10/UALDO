@@ -1,6 +1,8 @@
 import { getSettings } from './storage';
 
 export const UNAUTHORIZED_SESSION_MESSAGE = 'Tu sesión terminó o tu cargo cambió. Inicia sesión otra vez.';
+// El motor registra el canal "app" de lo anotado cuando llega esta cabecera (Brief 59).
+export const UALDO_CLIENT_HEADERS = Object.freeze({ 'X-Ualdo-Client': 'pwa' });
 export const PASSWORD_CHANGE_REQUIRED_EVENT = 'ualdo:password_change_required';
 export const PASSWORD_CHANGE_REQUIRED_MESSAGE = 'Cambia tu contraseña temporal para continuar.';
 
@@ -112,6 +114,7 @@ export const request = async (path, options = {}) => {
   }
 
   const reqHeaders = withAuthHeader({
+    ...UALDO_CLIENT_HEADERS,
     'Content-Type': 'application/json',
     Accept: 'application/json',
     ...headers,
@@ -196,7 +199,7 @@ export const requestBlob = async (path, options = {}) => {
     return { ok: false, status: 0, error: err.message };
   }
 
-  const reqHeaders = withAuthHeader();
+  const reqHeaders = withAuthHeader({ ...UALDO_CLIENT_HEADERS });
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
 
@@ -253,6 +256,7 @@ export const uploadFile = async (path, file, fieldName = 'file', options = {}) =
   }
 
   const reqHeaders = withAuthHeader({
+    ...UALDO_CLIENT_HEADERS,
     Accept: 'application/json',
     ...headers,
   });

@@ -11,9 +11,9 @@ import {
 } from '../permissions';
 
 describe('permissions service (Brief 30p)', () => {
-  it('contiene los 33 permisos congelados del Brief 30', () => {
+  it('contiene los permisos congelados del Brief 30 y los de planillas del Brief 48p', () => {
     expect(Object.isFrozen(ABILITIES)).toBe(true);
-    expect(Object.keys(ABILITIES)).toHaveLength(36);
+    expect(Object.keys(ABILITIES)).toHaveLength(38);
     expect(ABILITIES.TEAM_MANAGE).toBe('team.manage');
     expect(ABILITIES.SETTINGS_MANAGE).toBe('settings.manage');
     expect(ABILITIES.SUPPLY_REQUEST).toBe('supply.request');
@@ -50,6 +50,8 @@ describe('permissions service (Brief 30p)', () => {
     expect(ABILITIES.RESERVATIONS_MANAGE).toBe('reservations.manage');
     expect(ABILITIES.LOTS_MANAGE).toBe('lots.manage');
     expect(ABILITIES.AUDIT_VIEW).toBe('audit.view');
+    expect(ABILITIES.INVENTORY_SHEETS_REVIEW).toBe('inventory.sheets.review');
+    expect(ABILITIES.INVENTORY_SHEETS_MANAGE).toBe('inventory.sheets.manage');
   });
 
   describe('can() con capabilities.abilities', () => {

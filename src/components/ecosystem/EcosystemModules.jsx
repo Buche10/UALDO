@@ -15,6 +15,7 @@ import AssetsView from '../assets/AssetsView';
 import LotsView from '../lots/LotsView';
 import ReservationsView from '../reservations/ReservationsView';
 import ActivityView from '../activity/ActivityView';
+import ControlSheetsView from '../controlSheets/ControlSheetsView';
 import { can, ABILITIES } from '../../services/permissions';
 
 const renderPurchases = ({ user, onNavigate }) => (
@@ -108,6 +109,9 @@ const RENDERERS = {
       onBack={() => onNavigate('overview')}
       onNavigate={onNavigate}
     />
+  ),
+  planillas: ({ onNavigate }) => (
+    <ControlSheetsView onBack={() => onNavigate('overview')} />
   ),
 };
 

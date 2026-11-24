@@ -177,6 +177,15 @@ export const MODULE_REGISTRY = [
     subView: 'activity',
     roleRequiredLabel: 'dueño o administración',
   },
+  {
+    id: 'planillas',
+    label: 'Planillas',
+    description: 'Lo que anotó el equipo en cada planilla',
+    icon: ClipboardList,
+    permissions: [ABILITIES.INVENTORY_SHEETS_REVIEW],
+    subView: 'planillas',
+    roleRequiredLabel: 'dueño o administración',
+  },
 ];
 
 /**
