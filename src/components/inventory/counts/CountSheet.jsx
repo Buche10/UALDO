@@ -1,21 +1,17 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { useCountSheet } from '../../../hooks/useCountSheet';
+import { useControlSheets } from '../../../hooks/useControlSheets';
 import { cancelCount } from '../../../services/inventoryCountsClient';
-import CountSheetRow from './CountSheetRow';
 import ApplyCountDialog from './ApplyCountDialog';
 import CancelCountDialog from './CancelCountDialog';
 import CountSheetHeader from './CountSheetHeader';
 import CountSheetActions from './CountSheetActions';
 import CountSheetSearchBar from './CountSheetSearchBar';
+import CountSheetList from './CountSheetList';
+import { groupBySheet } from './groupBySheet';
+import { pendingBySheet } from './pendingBySheet';
 import SubmitDailyCloseDialog from '../dailyClose/SubmitDailyCloseDialog';
-import { isBlankOverSaved } from '../../../hooks/countSheetLines';
-import { formatQuantity } from '../../../services/quantityFormat';
-
-function savedNotice(entry) {
-  if (!isBlankOverSaved(entry)) return null;
-  return `Ya hay ${formatQuantity(entry.initial_saved_qty)} guardada en el motor. Para corregirla, escribe la cantidad correcta (0 si no hay).`;
-}
 
 export default function CountSheet({
   countId,
@@ -26,6 +22,7 @@ export default function CountSheet({
   backLabel,
 }) {
   const [search, setSearch] = useState('');
+  const [selectedSheet, setSelectedSheet] = useState('');
   const [showSystemQty, setShowSystemQty] = useState(false);
   const [showApplyDialog, setShowApplyDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -48,6 +45,16 @@ export default function CountSheet({
     const term = search.toLowerCase().trim();
     return items.filter((i) => (i.name && i.name.toLowerCase().includes(term)) || (i.code && i.code.toLowerCase().includes(term)));
   }, [items, search]);
+
+  const { sheets: areaSheets } = useControlSheets(countDetail?.location);
+  const activeSheet = areaSheets.some((sheet) => sheet.code === selectedSheet)
+    ? selectedSheet
+    : (areaSheets[0]?.code || '');
+  const sections = useMemo(
+    () => (areaSheets.length === 0 ? null : groupBySheet(filteredItems, areaSheets)),
+    [filteredItems, areaSheets]
+  );
+  const sheetPending = useMemo(() => pendingBySheet(areaSheets, items, quantities), [areaSheets, items, quantities]);
 
   const isAppliedOrCancelled = countDetail?.status === 'applied' || countDetail?.status === 'cancelled';
 
@@ -131,21 +138,21 @@ export default function CountSheet({
           {itemsError ? 'Catálogo incompleto debido a un error de conexión.' : 'No se encontraron insumos que coincidan con la búsqueda.'}
         </div>
       ) : (
-        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '4px' }}>
-          {filteredItems.map((item) => (
-            <CountSheetRow
-              key={item.id}
-              item={item}
-              locationKey={countDetail?.location}
-              countedValue={quantities[item.id]?.counted_quantity ?? ''}
-              showSystemQty={showSystemQty}
-              error={lineErrors[item.id]}
-              notice={savedNotice(quantities[item.id])}
-              onChange={isAppliedOrCancelled ? undefined : updateQuantity}
-              readOnly={isAppliedOrCancelled}
-            />
-          ))}
-        </div>
+        <CountSheetList
+          items={filteredItems}
+          sections={sections}
+          areaSheets={areaSheets}
+          selectedSheet={activeSheet}
+          onSelectSheet={setSelectedSheet}
+          sheetPending={sheetPending}
+          searching={Boolean(search.trim())}
+          locationKey={countDetail?.location}
+          quantities={quantities}
+          showSystemQty={showSystemQty}
+          lineErrors={lineErrors}
+          readOnly={isAppliedOrCancelled}
+          onChange={updateQuantity}
+        />
       )}
 
       {!isDailyClose ? (

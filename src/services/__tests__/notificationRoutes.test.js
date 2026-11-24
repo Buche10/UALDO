@@ -30,7 +30,8 @@ describe('notificationRoutes security and routing', () => {
       expect(ALLOWED_SCREENS.has('activos')).toBe(true);
       expect(ALLOWED_SCREENS.has('reserva')).toBe(true);
       expect(ALLOWED_SCREENS.has('mesas_abiertas')).toBe(true);
-      expect(ALLOWED_SCREENS.size).toBe(16);
+      expect(ALLOWED_SCREENS.has('ajustes_runfood')).toBe(true);
+      expect(ALLOWED_SCREENS.size).toBe(17);
     });
   });
 
@@ -299,6 +300,27 @@ describe('notificationRoutes security and routing', () => {
       expect(resolveNotificationRoute('reserva')).toEqual({
         tab: 'mas',
         subView: 'reservations',
+        params: {},
+      });
+    });
+
+    it('resolves ajustes_runfood with fecha and discards other parameters (Brief 48p)', () => {
+      expect(resolveNotificationRoute('ajustes_runfood', { fecha: '2026-11-24' })).toEqual({
+        tab: 'mas',
+        subView: 'ajustes_runfood',
+        params: { fecha: '2026-11-24' },
+      });
+
+      expect(
+        resolveNotificationRoute('ajustes_runfood', {
+          fecha: '24-11-2026',
+          url: 'https://evil.example',
+          redirect: 'javascript:alert(1)',
+          id: 77,
+        })
+      ).toEqual({
+        tab: 'mas',
+        subView: 'ajustes_runfood',
         params: {},
       });
     });

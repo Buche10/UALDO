@@ -40,6 +40,8 @@ export const ABILITIES = Object.freeze({
   RESERVATIONS_MANAGE: 'reservations.manage',
   LOTS_MANAGE: 'lots.manage',
   AUDIT_VIEW: 'audit.view',
+  INVENTORY_SHEETS_REVIEW: 'inventory.sheets.review',
+  INVENTORY_SHEETS_MANAGE: 'inventory.sheets.manage',
 });
 
 export const ROLES = Object.freeze({
