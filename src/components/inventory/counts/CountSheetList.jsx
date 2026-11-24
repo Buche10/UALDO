@@ -14,7 +14,7 @@ function savedNotice(entry) {
   return `Ya hay ${formatQuantity(entry.initial_saved_qty)} guardada en el motor. Para corregirla, escribe la cantidad correcta (0 si no hay).`;
 }
 
-function SheetSelector({ sheets, value, onChange }) {
+function SheetSelector({ sheets, value, onChange, sheetPending = {} }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
       <label htmlFor="count-sheet-selector" style={{ fontSize: '11px', color: 'var(--text-subtle)' }}>
@@ -34,11 +34,15 @@ function SheetSelector({ sheets, value, onChange }) {
           fontSize: '12px',
         }}
       >
-        {sheets.map((sheet) => (
-          <option key={sheet.code || sheet.id} value={sheet.code || ''}>
-            {sheet.name || sheet.code || 'Planilla'}
-          </option>
-        ))}
+        {sheets.map((sheet) => {
+          const pending = Number(sheetPending?.[sheet.code]) || 0;
+          const name = sheet.name || sheet.code || 'Planilla';
+          return (
+            <option key={sheet.code || sheet.id} value={sheet.code || ''}>
+              {pending > 0 ? `${name} (${pending} sin contar)` : name}
+            </option>
+          );
+        })}
       </select>
     </div>
   );
@@ -52,13 +56,17 @@ export default function CountSheetList({
   onSelectSheet,
   locationKey,
   quantities = {},
+  sheetPending = {},
+  searching = false,
   showSystemQty,
   lineErrors = {},
   readOnly = false,
   onChange,
 }) {
   const visibleSections = sections
-    ? sections.filter((section) => section.key === 'otros' || section.sheetCode === selectedSheet)
+    ? sections.filter(
+      (section) => searching || section.key === 'otros' || section.sheetCode === selectedSheet
+    )
     : null;
 
   const renderRow = (item) => (
@@ -77,8 +85,13 @@ export default function CountSheetList({
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '4px' }}>
-      {areaSheets.length > 1 && (
-        <SheetSelector sheets={areaSheets} value={selectedSheet} onChange={onSelectSheet} />
+      {areaSheets.length > 1 && !searching && (
+        <SheetSelector
+          sheets={areaSheets}
+          value={selectedSheet}
+          onChange={onSelectSheet}
+          sheetPending={sheetPending}
+        />
       )}
 
       {visibleSections === null
@@ -95,6 +108,19 @@ export default function CountSheetList({
                 color: 'var(--accent)',
               }}
             >
+              {searching && section.sheetName && (
+                <span
+                  style={{
+                    display: 'block',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: 'var(--text-subtle)',
+                    marginBottom: '2px',
+                  }}
+                >
+                  {section.sheetName}
+                </span>
+              )}
               {section.name}
             </div>
             {section.items.map(renderRow)}

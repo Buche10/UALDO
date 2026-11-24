@@ -99,6 +99,21 @@ El permiso `inventory.sheets.review` lo tienen solo el dueño y la administraci�
    - Si la hoja ya está pasada o verificada, cada línea muestra su `resultado` (Brief 60_fix): "Quedó igual" (`igual`), "No se pasó" (`sin_cambio`) o "Quedó distinto" (`distinto`, con lo que dice RunFood después). La cabecera muestra cuántas no se pasaron y cuántas quedaron distintas.
 4. Ruta de aviso: en `notificationRoutes.js`, agrega la pantalla `ajustes_runfood` a `ALLOWED_SCREENS`, con `params.fecha` validado como `YYYY-MM-DD` en `sanitizeActionParams`. Abre la subvista con esa fecha.
 
+### 4b. Corrección de la vuelta 1 (auditoría del 2026-11-24)
+
+Hazla en la vuelta 2, en un commit aparte: `fix(pwa): la búsqueda del conteo mira todas las planillas (Brief 48p)`.
+
+1. **MEDIUM: la búsqueda queda escondida por el selector.** Hoy `CountSheetList.jsx` solo muestra las secciones de la planilla elegida y "Otros". Si en cocina está elegida "Cocina" y el trabajador busca "lomo", que está en "Proteínas en cocina", no aparece nada. Eso incumple el punto 2.4: "la búsqueda sigue funcionando sobre todas las filas".
+   - Cuando hay texto en la búsqueda (`search` no vacío en `CountSheet.jsx`), muestra las secciones de **todas** las planillas del área con resultados, cada una con el nombre de su planilla como encabezado, y oculta el selector.
+   - Al borrar la búsqueda, vuelve a la planilla que estaba elegida.
+2. **LOW: los productos de la otra planilla no se ven.** En el selector, cada opción muestra cuántos productos le faltan por contar, por ejemplo "Proteínas en cocina (5 sin contar)". Así el trabajador sabe que hay otra planilla pendiente. Calcula el número con las cantidades que ya tiene `CountSheet`; no hagas llamadas nuevas.
+3. **LOW: se usan las fechas de horas extra.** `ByPersonTab.jsx` usa `getTodayDateString` y `getMinOvertimeDateString` de `overtimeClient.js`. Pasa esas dos funciones a un módulo de fechas común, `src/services/dateStrings.js`, con nombres neutros (`todayDateString`, `daysAgoDateString(n)`), y haz que `overtimeClient.js` las reexporte para no romper a quienes ya las usan.
+
+Tests:
+- `CountSheetSheets.test.jsx`: con dos planillas y la primera elegida, buscar un producto de la segunda lo muestra; al borrar la búsqueda vuelve la planilla elegida.
+- El selector muestra los pendientes por planilla.
+- `dateStrings`: hoy y hace n días.
+
 ### 5. Textos y marca
 
 - Todo en español con tildes, en el tono de `docs/ualdo-brand.md`, sin tecnicismos: "Ingresó", "Anotado", "Quién", "Hora", "Corregido", "RunFood dice" y "Debe quedar".

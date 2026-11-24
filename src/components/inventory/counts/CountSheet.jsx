@@ -10,6 +10,7 @@ import CountSheetActions from './CountSheetActions';
 import CountSheetSearchBar from './CountSheetSearchBar';
 import CountSheetList from './CountSheetList';
 import { groupBySheet } from './groupBySheet';
+import { pendingBySheet } from './pendingBySheet';
 import SubmitDailyCloseDialog from '../dailyClose/SubmitDailyCloseDialog';
 
 export default function CountSheet({
@@ -53,6 +54,7 @@ export default function CountSheet({
     () => (areaSheets.length === 0 ? null : groupBySheet(filteredItems, areaSheets)),
     [filteredItems, areaSheets]
   );
+  const sheetPending = useMemo(() => pendingBySheet(areaSheets, items, quantities), [areaSheets, items, quantities]);
 
   const isAppliedOrCancelled = countDetail?.status === 'applied' || countDetail?.status === 'cancelled';
 
@@ -142,6 +144,8 @@ export default function CountSheet({
           areaSheets={areaSheets}
           selectedSheet={activeSheet}
           onSelectSheet={setSelectedSheet}
+          sheetPending={sheetPending}
+          searching={Boolean(search.trim())}
           locationKey={countDetail?.location}
           quantities={quantities}
           showSystemQty={showSystemQty}

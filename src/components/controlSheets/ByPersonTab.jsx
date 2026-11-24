@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, RefreshCw, User } from 'lucide-react';
 import { listActivityPeople } from '../../services/activityClient';
 import { getByPerson } from '../../services/controlSheetsClient';
-import { getTodayDateString, getMinOvertimeDateString } from '../../services/overtimeClient';
+import { todayDateString, daysAgoDateString } from '../../services/dateStrings';
 import ByPersonEntry from './ByPersonEntry';
 
 /**
@@ -25,8 +25,8 @@ export default function ByPersonTab() {
   const [people, setPeople] = useState([]);
   const [peopleError, setPeopleError] = useState(null);
   const [userId, setUserId] = useState('');
-  const [from, setFrom] = useState(getMinOvertimeDateString());
-  const [to, setTo] = useState(getTodayDateString());
+  const [from, setFrom] = useState(daysAgoDateString(7));
+  const [to, setTo] = useState(todayDateString());
   const [entries, setEntries] = useState([]);
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
@@ -126,7 +126,7 @@ export default function ByPersonTab() {
             id="sheets-person-to"
             type="date"
             value={to}
-            max={getTodayDateString()}
+            max={todayDateString()}
             onChange={(event) => setTo(event.target.value)}
             style={{ width: '100%', padding: '6px', borderRadius: '8px', background: 'var(--bg-card)', border: '1px solid var(--border-glass)', color: 'var(--text-main)', fontSize: '12px' }}
           />

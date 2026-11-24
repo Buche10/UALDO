@@ -3,7 +3,7 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { getUser } from '../../services/auth';
 import { can, ABILITIES } from '../../services/permissions';
 import { getSheetDay } from '../../services/controlSheetsClient';
-import { getTodayDateString } from '../../services/overtimeClient';
+import { todayDateString } from '../../services/dateStrings';
 import ControlSheetsTopBar from './ControlSheetsTopBar';
 import ControlSheetCloseHeader from './ControlSheetCloseHeader';
 import ControlSheetItemRow from './ControlSheetItemRow';
@@ -16,7 +16,7 @@ import ByPersonTab from './ByPersonTab';
  * cada persona (Brief 48p, vuelta 1).
  */
 export default function ControlSheetsView({ onBack }) {
-  const today = getTodayDateString();
+  const today = todayDateString();
   const user = getUser();
   const allowed = can(user, ABILITIES.INVENTORY_SHEETS_REVIEW);
 
