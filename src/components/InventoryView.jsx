@@ -12,7 +12,7 @@ import {
   XCircle,
   Bell
 } from 'lucide-react';
-import { fetchInventory, createInventoryItem, addInventoryMovement, fetchInventoryAlerts } from '../services/inventoryClient';
+import { fetchInventory, createInventoryItem, addInventoryMovement, fetchInventoryAlerts, findItemByIdentifier } from '../services/inventoryClient';
 
 export default function InventoryView() {
   const [items, setItems] = useState([]);
@@ -74,7 +74,7 @@ export default function InventoryView() {
       if (alertRes.ok && alertRes.data) {
         setAlerts(alertRes.data.alerts || []);
       }
-    } catch (err) {
+    } catch {
       setError('Error de conexión al cargar inventario');
     } finally {
       setLoading(false);
@@ -116,9 +116,14 @@ export default function InventoryView() {
     e.preventDefault();
     if (!movement.product_identifier || !movement.quantity) return;
 
+    const targetItem = selectedItemForMovement || findItemByIdentifier(items, movement.product_identifier);
+    if (!targetItem) {
+      showToast('No encontré ese insumo. Escribe el nombre o código exacto, o usa el botón + junto al insumo.', 'error');
+      return;
+    }
+
     setSubmitting(true);
-    const itemId = selectedItemForMovement?.id || 0;
-    const res = await addInventoryMovement(itemId, {
+    const res = await addInventoryMovement(targetItem.id, {
       ...movement,
       quantity: parseFloat(movement.quantity),
     });
@@ -193,7 +198,7 @@ export default function InventoryView() {
             <Package style={{ color: '#38bdf8' }} /> Inventario Canónico
           </h1>
           <p style={{ fontSize: '0.85rem', color: '#94a3b8', margin: '4px 0 0 0' }}>
-            Control de insumos y stock sincronizado
+            Control de insumos y stock (el mismo que consulta Ualdo)
           </p>
         </div>
         <button
@@ -368,6 +373,15 @@ export default function InventoryView() {
           </button>
         </div>
       </div>
+
+      {error && !loading && (
+        <div style={{
+          background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.4)',
+          borderRadius: '12px', padding: '12px', marginBottom: '12px', color: '#fca5a5', fontSize: '0.85rem'
+        }}>
+          {error}
+        </div>
+      )}
 
       {/* Lista de Items / Alertas */}
       {loading ? (
@@ -592,9 +606,13 @@ export default function InventoryView() {
                   placeholder="Código o nombre..."
                   required
                   value={movement.product_identifier}
-                  onChange={(e) => setMovement({ ...movement, product_identifier: e.target.value })}
+                  list="inventory-item-options"
+                  onChange={(e) => { setSelectedItemForMovement(null); setMovement({ ...movement, product_identifier: e.target.value }); }}
                   style={inputStyle}
                 />
+                <datalist id="inventory-item-options">
+                  {items.map((i) => <option key={i.id} value={i.name} />)}
+                </datalist>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -619,7 +637,8 @@ export default function InventoryView() {
                   >
                     <option value="input">Entrada (+)</option>
                     <option value="output">Salida (-)</option>
-                    <option value="adjustment">Ajuste Directo</option>
+                    <option value="waste">Merma (-)</option>
+                    <option value="adjustment">Conteo (fija el stock)</option>
                   </select>
                 </div>
               </div>
