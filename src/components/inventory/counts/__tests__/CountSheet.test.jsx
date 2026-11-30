@@ -221,4 +221,48 @@ describe('CountSheet component', () => {
       expect(onBack).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('Espera de la revisión del día contra RunFood (Brief 65p_fix)', () => {
+    it('muestra el aviso de espera cuando el conteo está enviado, esperando y sin reconteos', async () => {
+      inventoryCountsClient.getCount.mockResolvedValue({
+        ok: true,
+        data: { data: { ...mockCount, status: 'submitted', awaiting_runfood_comparison: true } },
+      });
+
+      render(<CountSheet countId={15} onBack={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Enviado. Falta la revisión del día.')).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/Vuelve a contar:/)).not.toBeInTheDocument();
+    });
+
+    it('no muestra el aviso de espera si hay reconteos pendientes', async () => {
+      inventoryCountsClient.getCount.mockResolvedValue({
+        ok: true,
+        data: { data: { ...mockCount, status: 'submitted', awaiting_runfood_comparison: true, reconteo_item_ids: [2] } },
+      });
+
+      render(<CountSheet countId={15} onBack={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Vuelve a contar:/)).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Enviado. Falta la revisión del día.')).not.toBeInTheDocument();
+    });
+
+    it('no muestra el aviso si el campo no es true', async () => {
+      inventoryCountsClient.getCount.mockResolvedValue({
+        ok: true,
+        data: { data: { ...mockCount, status: 'submitted', awaiting_runfood_comparison: 'true' } },
+      });
+
+      render(<CountSheet countId={15} onBack={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Planilla de Conteo: Cocina')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Enviado. Falta la revisión del día.')).not.toBeInTheDocument();
+    });
+  });
 });

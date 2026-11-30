@@ -31,7 +31,8 @@ describe('notificationRoutes security and routing', () => {
       expect(ALLOWED_SCREENS.has('reserva')).toBe(true);
       expect(ALLOWED_SCREENS.has('mesas_abiertas')).toBe(true);
       expect(ALLOWED_SCREENS.has('ajustes_runfood')).toBe(true);
-      expect(ALLOWED_SCREENS.size).toBe(17);
+      expect(ALLOWED_SCREENS.has('diferencias_runfood')).toBe(true);
+      expect(ALLOWED_SCREENS.size).toBe(18);
     });
   });
 

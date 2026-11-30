@@ -2,14 +2,17 @@ import React from 'react';
 import { formatUsd } from '../../../services/money';
 import DailyCloseCardActions from './DailyCloseCardActions';
 
-function getStatusBadge(status, differencesCount, unexplainedCount) {
+function getStatusBadge(status, differencesCount, unexplainedCount, awaitingRunfoodComparison) {
   switch (status) {
     case 'draft':
       return { text: 'Contando', bg: 'var(--primary-soft)', border: 'var(--border-glow)', color: 'var(--accent)' };
     case 'submitted': {
-      const text = differencesCount > 0
-        ? `Enviado: ${unexplainedCount} ${unexplainedCount === 1 ? 'diferencia por explicar' : 'diferencias por explicar'}`
-        : 'Enviado';
+      let text = 'Enviado';
+      if (differencesCount > 0) {
+        text = `Enviado: ${unexplainedCount} ${unexplainedCount === 1 ? 'diferencia por explicar' : 'diferencias por explicar'}`;
+      } else if (awaitingRunfoodComparison === true) {
+        text = 'Enviado. Falta la revisión del día.';
+      }
       return { text, bg: 'var(--warning-soft)', border: 'var(--border-warning)', color: 'var(--warning)' };
     }
     case 'validated':
@@ -49,7 +52,12 @@ export default function DailyCloseCard({
     ? Boolean(item.submitted_at)
     : Number(differences_count || 0) > 0;
 
-  const badge = getStatusBadge(status, differences_count, unexplained_count);
+  const badge = getStatusBadge(
+    status,
+    differences_count,
+    unexplained_count,
+    item.awaiting_runfood_comparison === true
+  );
   const countedFirstName = counted_by ? counted_by.split(' ')[0] : null;
   const validatedFirstName = validated_by ? validated_by.split(' ')[0] : null;
 

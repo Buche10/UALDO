@@ -130,6 +130,14 @@ export default function CountSheet({
         </div>
       )}
 
+      {countDetail?.status === 'submitted'
+        && countDetail.awaiting_runfood_comparison === true
+        && recountIds.length === 0 && (
+        <div role="status" style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--primary-soft)', border: '1px solid var(--border-glow)', color: 'var(--accent)', fontSize: '12px', fontWeight: 600 }}>
+          Enviado. Falta la revisión del día.
+        </div>
+      )}
+
       {itemsError && (
         <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--error-soft)', border: '1px solid var(--border-error)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--error)', fontSize: '12px' }}>

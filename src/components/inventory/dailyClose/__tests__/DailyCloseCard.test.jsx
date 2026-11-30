@@ -140,4 +140,53 @@ describe('DailyCloseCard component (Brief 31p / 31p_fix)', () => {
       expect(onOpenDifferences).toHaveBeenCalledWith(15);
     });
   });
+
+  describe('Espera de la revisión del día contra RunFood (Brief 65p_fix)', () => {
+    it('muestra Enviado. Falta la revisión del día. si espera la comparación y no hay diferencias por explicar', () => {
+      render(
+        <DailyCloseCard
+          item={{
+            ...baseItem,
+            status: 'submitted',
+            differences_count: 0,
+            unexplained_count: 0,
+            awaiting_runfood_comparison: true,
+          }}
+        />
+      );
+
+      expect(screen.getByText('Enviado. Falta la revisión del día.')).toBeInTheDocument();
+    });
+
+    it('mantiene el rótulo de diferencias por explicar aunque espere la comparación', () => {
+      render(
+        <DailyCloseCard
+          item={{
+            ...baseItem,
+            status: 'submitted',
+            differences_count: 3,
+            unexplained_count: 2,
+            awaiting_runfood_comparison: true,
+          }}
+        />
+      );
+
+      expect(screen.getByText('Enviado: 2 diferencias por explicar')).toBeInTheDocument();
+      expect(screen.queryByText('Enviado. Falta la revisión del día.')).not.toBeInTheDocument();
+    });
+
+    it('muestra Enviado si el campo falta o no es true', () => {
+      const { rerender } = render(
+        <DailyCloseCard item={{ ...baseItem, status: 'submitted', differences_count: 0, unexplained_count: 0 }} />
+      );
+      expect(screen.getByText('Enviado')).toBeInTheDocument();
+
+      rerender(
+        <DailyCloseCard
+          item={{ ...baseItem, status: 'submitted', differences_count: 0, unexplained_count: 0, awaiting_runfood_comparison: 'true' }}
+        />
+      );
+      expect(screen.getByText('Enviado')).toBeInTheDocument();
+    });
+  });
 });
