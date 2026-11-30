@@ -6,12 +6,14 @@ import MasView from './components/MasView';
 import SettingsView from './components/SettingsView';
 import LoginView from './components/LoginView';
 import ChangePasswordView from './components/ChangePasswordView';
+import KitchenMeatView from './components/kitchenMeat/KitchenMeatView';
 import NotificationsPanel from './components/notifications/NotificationsPanel';
 
 import { getSettings, saveSettings } from './services/storage';
 import { getRegisteredApps, saveRegisteredApps } from './services/appEcosystem';
 import { isAuthenticated, fetchMe, getUser, logout } from './services/auth';
 import { UNAUTHORIZED_SESSION_MESSAGE, PASSWORD_CHANGE_REQUIRED_EVENT } from './services/apiClient';
+import { can, ABILITIES } from './services/permissions';
 import { useUnreadCount } from './hooks/useUnreadCount';
 
 export default function App() {
@@ -114,6 +116,16 @@ export default function App() {
     }
   };
 
+  // Pestaña Carnes (Brief 67p): si el usuario pierde meat.kitchen.view mientras
+  // la tiene abierta, vuelve a Ualdo para no dejar la pestaña vacía.
+  const canViewMeat = can(user, ABILITIES.MEAT_KITCHEN_VIEW);
+
+  useEffect(() => {
+    if (activeTab === 'carnes' && !canViewMeat) {
+      setActiveTab('ualdo');
+    }
+  }, [activeTab, canViewMeat]);
+
   const handleNotificationNavigate = (target) => {
     if (!target) return;
     const legacyTabs = { negocios: 'mas', asistente: 'ualdo' };
@@ -126,6 +138,15 @@ export default function App() {
     navSequenceRef.current += 1;
     setNegociosParams({ ...(target.params || {}), nav: navSequenceRef.current });
     setShowNotifications(false);
+  };
+
+  // Al cambiar de pestaña desde la barra se descartan los parámetros de un
+  // aviso anterior: solo la pestaña Más los consume por su cuenta.
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    if (tab !== 'mas') {
+      setNegociosParams(null);
+    }
   };
 
   const handleNegociosSubViewChange = (newSubView, params = null) => {
@@ -198,6 +219,14 @@ export default function App() {
           )
         )}
 
+        {/* Pestaña Carnes: tabla del día, retiro de bodega e historial (Brief 67p) */}
+        {activeTab === 'carnes' && canViewMeat && (
+          <KitchenMeatView
+            user={user}
+            initialDate={negociosParams?.fecha}
+          />
+        )}
+
         {/* Pestaña 3: Ajustes (Perfil, Tema, Acerca de & Avanzado) */}
         {activeTab === 'settings' && (
           <SettingsView
@@ -218,7 +247,7 @@ export default function App() {
         />
       )}
 
-      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      <BottomNav activeTab={activeTab} setActiveTab={handleTabChange} user={user} />
     </div>
   );
 }
