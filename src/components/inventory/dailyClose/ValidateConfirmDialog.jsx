@@ -4,6 +4,8 @@ export default function ValidateConfirmDialog({
   isOpen,
   diffCount,
   validating,
+  comparisonError = null,
+  onOpenRunfoodComparison,
   onClose,
   onConfirm,
 }) {
@@ -42,6 +44,44 @@ export default function ValidateConfirmDialog({
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
           Se ajustará el inventario por {diffCount} {diffCount === 1 ? 'diferencia' : 'diferencias'}.
         </p>
+        {comparisonError && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '14px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              background: 'var(--error-soft)',
+              border: '1px solid var(--border-error)',
+              color: 'var(--error)',
+              fontSize: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <span>{comparisonError}</span>
+            {onOpenRunfoodComparison && (
+              <button
+                type="button"
+                onClick={onOpenRunfoodComparison}
+                style={{
+                  alignSelf: 'flex-start',
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--primary)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                }}
+              >
+                Revisar diferencias
+              </button>
+            )}
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <button
             type="button"

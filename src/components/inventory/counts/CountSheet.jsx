@@ -57,6 +57,19 @@ export default function CountSheet({
   const sheetPending = useMemo(() => pendingBySheet(areaSheets, items, quantities), [areaSheets, items, quantities]);
 
   const isAppliedOrCancelled = countDetail?.status === 'applied' || countDetail?.status === 'cancelled';
+  const recountIds = useMemo(
+    () => (Array.isArray(countDetail?.reconteo_item_ids) ? countDetail.reconteo_item_ids : []),
+    [countDetail?.reconteo_item_ids]
+  );
+  const isRecountMode = countDetail?.status === 'submitted' && recountIds.length > 0;
+  const editableItemIds = useMemo(
+    () => (isRecountMode ? new Set(recountIds) : null),
+    [isRecountMode, recountIds]
+  );
+  const recountNames = useMemo(
+    () => items.filter((item) => recountIds.includes(item.id)).map((item) => item.name).filter(Boolean),
+    [items, recountIds]
+  );
 
   const handleBack = async () => {
     if (hasPendingChanges() || saveStatus === 'saving') {
@@ -111,6 +124,12 @@ export default function CountSheet({
 
       <CountSheetHeader countDetail={countDetail} showSystemQty={showSystemQty} onToggleSystemQty={() => setShowSystemQty((prev) => !prev)} />
 
+      {recountNames.length > 0 && (
+        <div role="status" style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--warning-soft)', border: '1px solid var(--border-warning)', color: 'var(--warning)', fontSize: '12px', fontWeight: 600 }}>
+          Vuelve a contar: {recountNames.join(', ')}
+        </div>
+      )}
+
       {itemsError && (
         <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--error-soft)', border: '1px solid var(--border-error)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--error)', fontSize: '12px' }}>
@@ -151,6 +170,7 @@ export default function CountSheet({
           showSystemQty={showSystemQty}
           lineErrors={lineErrors}
           readOnly={isAppliedOrCancelled}
+          editableItemIds={editableItemIds}
           onChange={updateQuantity}
         />
       )}

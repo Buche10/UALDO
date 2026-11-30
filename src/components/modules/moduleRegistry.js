@@ -166,6 +166,15 @@ export const MODULE_REGISTRY = [
     subView: 'ajustes_runfood',
     roleRequiredLabel: 'dueño o administración',
   },
+  {
+    id: 'diferencias_runfood',
+    label: 'Diferencias con RunFood',
+    description: 'Revisar diferencias del cierre contra RunFood',
+    icon: ArrowLeftRight,
+    permissions: [ABILITIES.INVENTORY_SHEETS_REVIEW],
+    subView: 'diferencias_runfood',
+    roleRequiredLabel: 'dueño o administración',
+  },
 ];
 
 /**

@@ -39,6 +39,7 @@ export const ALLOWED_SCREENS = new Set([
   'reserva',
   'mesas_abiertas',
   'ajustes_runfood',
+  'diferencias_runfood',
 ]);
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -164,6 +165,11 @@ export const resolveNotificationRoute = (action, explicitParams = {}, userContex
       const fecha = cleanParams.fecha;
       // Solo se acepta `fecha`; cualquier otro parámetro se descarta.
       return { tab: 'mas', subView: 'ajustes_runfood', params: typeof fecha === 'string' ? { fecha } : {} };
+    }
+
+    case 'diferencias_runfood': {
+      const fecha = cleanParams.fecha;
+      return { tab: 'mas', subView: 'diferencias_runfood', params: typeof fecha === 'string' ? { fecha } : {} };
     }
 
     case 'pedido':

@@ -17,6 +17,7 @@ import ReservationsView from '../reservations/ReservationsView';
 import ActivityView from '../activity/ActivityView';
 import ControlSheetsView from '../controlSheets/ControlSheetsView';
 import RunfoodAdjustmentsView from '../runfoodAdjustments/RunfoodAdjustmentsView';
+import RunfoodComparisonView from '../runfoodComparison/RunfoodComparisonView';
 import { can, ABILITIES } from '../../services/permissions';
 
 const renderPurchases = ({ user, onNavigate }) => (
@@ -72,6 +73,7 @@ const RENDERERS = {
     <DailyCloseView
       user={user}
       initialDate={negociosParams?.date || negociosParams?.fecha}
+      onOpenRunfoodComparison={(fecha) => onNavigate('diferencias_runfood', { fecha })}
       onBack={() => onNavigate('overview')}
     />
   ),
@@ -116,6 +118,12 @@ const RENDERERS = {
   ),
   ajustes_runfood: ({ negociosParams, onNavigate }) => (
     <RunfoodAdjustmentsView
+      initialDate={negociosParams?.fecha}
+      onBack={() => onNavigate('overview')}
+    />
+  ),
+  diferencias_runfood: ({ negociosParams, onNavigate }) => (
+    <RunfoodComparisonView
       initialDate={negociosParams?.fecha}
       onBack={() => onNavigate('overview')}
     />
