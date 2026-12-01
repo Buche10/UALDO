@@ -10,6 +10,7 @@ import { saveExplanations, validateCount } from '../../../services/inventoryCoun
 export default function DifferencesList({
   count,
   canValidate = false,
+  onOpenRunfoodComparison,
   onBack,
   onCountUpdated,
   onOpenEditSheet,
@@ -28,6 +29,7 @@ export default function DifferencesList({
   const [showEscalateDialog, setShowEscalateDialog] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState(null);
+  const [comparisonBlockError, setComparisonBlockError] = useState(null);
 
   useEffect(() => {
     const next = {};
@@ -98,17 +100,32 @@ export default function DifferencesList({
   const handleConfirmValidate = async () => {
     setValidating(true);
     setErrorMessage(null);
+    setComparisonBlockError(null);
     const res = await validateCount(count.id);
     setValidating(false);
-    setShowConfirmValidate(false);
 
     if (res.ok) {
+      setShowConfirmValidate(false);
       if (onCountUpdated) onCountUpdated(res.data?.data || res.data);
       onBack();
     } else {
-      setErrorMessage(res.error || res.data?.message || 'Error al validar el cierre.');
+      const msg = res.error || res.data?.message || 'Error al validar el cierre.';
+      if (res.status === 422 && String(msg).includes('Faltan discrepancias con RunFood por revisar.')) {
+        setComparisonBlockError(msg);
+        return;
+      }
+      setShowConfirmValidate(false);
+      setErrorMessage(msg);
     }
   };
+
+  const recountNames = useMemo(() => {
+    const ids = Array.isArray(count?.reconteo_item_ids) ? count.reconteo_item_ids : [];
+    return (count?.lines || [])
+      .filter((l) => ids.includes(l.item_id))
+      .map((l) => l.item_name)
+      .filter(Boolean);
+  }, [count?.lines, count?.reconteo_item_ids]);
 
   const isValidated = count.status === 'validated';
   const canShowValidatorActions = canValidate && (count.status === 'submitted' || count.status === 'escalated');
@@ -128,6 +145,12 @@ export default function DifferencesList({
       <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'var(--surface-soft)', border: '1px solid var(--border-glass)', fontSize: '13px', color: 'var(--accent)', lineHeight: '1.4' }}>
         Una diferencia no es una falta. Cuéntanos qué pasó para corregirlo.
       </div>
+
+      {recountNames.length > 0 && (
+        <div role="status" style={{ padding: '12px 14px', borderRadius: '12px', background: 'var(--warning-soft)', border: '1px solid var(--border-warning)', color: 'var(--warning)', fontSize: '13px', fontWeight: 600 }}>
+          Vuelve a contar: {recountNames.join(', ')}
+        </div>
+      )}
 
       {statusMessage && (
         <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--success-soft)', border: '1px solid var(--border-success)', color: 'var(--success)', fontSize: '12px' }}>
@@ -176,7 +199,15 @@ export default function DifferencesList({
         isOpen={showConfirmValidate}
         diffCount={differenceLines.length}
         validating={validating}
-        onClose={() => setShowConfirmValidate(false)}
+        comparisonError={comparisonBlockError}
+        onOpenRunfoodComparison={() => {
+          setShowConfirmValidate(false);
+          onOpenRunfoodComparison?.(count.business_date);
+        }}
+        onClose={() => {
+          setComparisonBlockError(null);
+          setShowConfirmValidate(false);
+        }}
         onConfirm={handleConfirmValidate}
       />
 

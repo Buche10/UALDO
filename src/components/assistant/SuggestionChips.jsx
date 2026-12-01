@@ -138,6 +138,14 @@ export default function SuggestionChips({
     suggestions.push({ label: 'Reservas de hoy', prompt: '¿Qué reservas hay hoy?', icon: CalendarDays });
   }
 
+  if (user && can(user, ABILITIES.INVENTORY_SHEETS_REVIEW)) {
+    suggestions.push({
+      label: 'Diferencias con RunFood de hoy',
+      prompt: 'Diferencias con RunFood de hoy',
+      icon: ClipboardList,
+    });
+  }
+
   suggestions.push(PROBLEM_SUGGESTION);
 
   const visibleSuggestions = withUniqueLabels(suggestions).slice(0, 5);

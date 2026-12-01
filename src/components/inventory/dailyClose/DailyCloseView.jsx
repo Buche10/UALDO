@@ -10,7 +10,7 @@ import DailyCloseCard from './DailyCloseCard';
 import DifferencesList from './DifferencesList';
 import CountSheet from '../counts/CountSheet';
 
-export default function DailyCloseView({ user: propUser, initialDate }) {
+export default function DailyCloseView({ user: propUser, initialDate, onOpenRunfoodComparison }) {
   const currentUser = propUser || getUser();
   const today = getTodayStr();
   const yesterday = getYesterdayStr();
@@ -131,6 +131,7 @@ export default function DailyCloseView({ user: propUser, initialDate }) {
       <DifferencesList
         count={activeCountDetail}
         canValidate={canValidateLocation(currentUser, activeCountDetail.location, activeCountDetail.status)}
+        onOpenRunfoodComparison={onOpenRunfoodComparison}
         onBack={() => {
           setViewMode('summary');
           setActiveCountId(null);

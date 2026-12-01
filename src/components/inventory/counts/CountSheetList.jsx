@@ -61,6 +61,7 @@ export default function CountSheetList({
   showSystemQty,
   lineErrors = {},
   readOnly = false,
+  editableItemIds = null,
   onChange,
 }) {
   const visibleSections = sections
@@ -69,19 +70,22 @@ export default function CountSheetList({
     )
     : null;
 
-  const renderRow = (item) => (
-    <CountSheetRow
-      key={item.id}
-      item={item}
-      locationKey={locationKey}
-      countedValue={quantities[item.id]?.counted_quantity ?? ''}
-      showSystemQty={showSystemQty}
-      error={lineErrors[item.id]}
-      notice={savedNotice(quantities[item.id])}
-      onChange={readOnly ? undefined : onChange}
-      readOnly={readOnly}
-    />
-  );
+  const renderRow = (item) => {
+    const rowReadOnly = readOnly || (editableItemIds !== null && !editableItemIds.has(item.id));
+    return (
+      <CountSheetRow
+        key={item.id}
+        item={item}
+        locationKey={locationKey}
+        countedValue={quantities[item.id]?.counted_quantity ?? ''}
+        showSystemQty={showSystemQty}
+        error={lineErrors[item.id]}
+        notice={savedNotice(quantities[item.id])}
+        onChange={rowReadOnly ? undefined : onChange}
+        readOnly={rowReadOnly}
+      />
+    );
+  };
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '4px' }}>
