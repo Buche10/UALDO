@@ -102,6 +102,12 @@ const frontlineTaskSuggestions = (user) => {
     suggestions.push({ label: 'Ver las carnes de cocina', prompt: '¿Cuánta carne hay en cocina?', icon: Beef });
   }
 
+  // Brief 63p: los empleados anotan lo que llegó y siguen sus ingresos desde el chat.
+  if (can(user, ABILITIES.INVENTORY_INGRESOS_REGISTER)) {
+    suggestions.push({ label: 'Anotar lo que llegó', prompt: 'Quiero anotar lo que llegó hoy', icon: PackagePlus });
+    suggestions.push({ label: 'Mis ingresos', prompt: '¿Cómo van mis ingresos?', icon: ClipboardList });
+  }
+
   return suggestions;
 };
 

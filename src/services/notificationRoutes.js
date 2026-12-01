@@ -24,6 +24,8 @@ import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
  *   `params.fecha` abre la hoja de esa fecha (Brief 48p).
  * - 'carnes_cocina': pestaña Carnes; con `params.fecha` válido abre esa fecha,
  *   si la fecha no es válida abre hoy (Brief 67p).
+ * - 'ingresos': pestaña Más, subvista Ingresos; con `params.id` abre el detalle
+ *   de ese ingreso y con `params.fecha` filtra "Por aprobar" (Brief 63p).
  *
  * Brief 69p: el personal de base (kitchen_staff, lounge_staff y staff) no tiene
  * la pestaña "Más" en la PWA. Para ellos, cualquier pantalla de esta lista que
@@ -49,6 +51,7 @@ export const ALLOWED_SCREENS = new Set([
   'ajustes_runfood',
   'diferencias_runfood',
   'carnes_cocina',
+  'ingresos',
 ]);
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -179,6 +182,14 @@ const resolveScreenRoute = (action, explicitParams = {}, userContext = null) => 
     case 'diferencias_runfood': {
       const fecha = cleanParams.fecha;
       return { tab: 'mas', subView: 'diferencias_runfood', params: typeof fecha === 'string' ? { fecha } : {} };
+    }
+
+    case 'ingresos': {
+      // Solo se aceptan `id` y `fecha`; cualquier otro parámetro se descarta.
+      const params = {};
+      if (typeof cleanParams.id === 'number') params.id = cleanParams.id;
+      if (typeof cleanParams.fecha === 'string') params.fecha = cleanParams.fecha;
+      return { tab: 'mas', subView: 'ingresos', params };
     }
 
     case 'carnes_cocina': {

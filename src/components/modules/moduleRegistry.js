@@ -1,7 +1,7 @@
 import {
   Package, ClipboardList, Calculator, TrendingUp, ClipboardCheck, ArrowDownRight,
   Clock, AlertTriangle, UtensilsCrossed, Tags, CalendarDays, ShoppingCart, Activity,
-  Armchair, ArrowLeftRight,
+  Armchair, ArrowLeftRight, PackagePlus,
 } from 'lucide-react';
 import { ABILITIES, canAny } from '../../services/permissions';
 
@@ -174,6 +174,15 @@ export const MODULE_REGISTRY = [
     permissions: [ABILITIES.INVENTORY_SHEETS_REVIEW],
     subView: 'diferencias_runfood',
     roleRequiredLabel: 'dueño o administración',
+  },
+  {
+    id: 'ingresos',
+    label: 'Ingresos',
+    description: 'Lo que llegó y su aprobación',
+    icon: PackagePlus,
+    permissions: [ABILITIES.INVENTORY_INGRESOS_REGISTER, ABILITIES.INVENTORY_INGRESOS_APPROVE],
+    subView: 'ingresos',
+    roleRequiredLabel: 'dueño, administración o jefes de área',
   },
 ];
 

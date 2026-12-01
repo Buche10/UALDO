@@ -44,6 +44,8 @@ export const ABILITIES = Object.freeze({
   INVENTORY_SHEETS_MANAGE: 'inventory.sheets.manage',
   MEAT_KITCHEN_VIEW: 'meat.kitchen.view',
   MEAT_KITCHEN_WITHDRAW: 'meat.kitchen.withdraw',
+  INVENTORY_INGRESOS_REGISTER: 'inventory.ingresos.register',
+  INVENTORY_INGRESOS_APPROVE: 'inventory.ingresos.approve',
 });
 
 export const ROLES = Object.freeze({
