@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AssetCountTab from '../AssetCountTab';
 import * as assetsClient from '../../../services/assetsClient';
@@ -60,9 +60,18 @@ describe('AssetCountTab (Brief 38p / 38p_fix)', () => {
     ],
   };
 
+  // La pestaña usa el mes en curso; se fija el reloj en noviembre de 2026 para
+  // que los periodos '2026-11' de los mocks sean el mes actual en cualquier fecha.
+  // Solo se falsifica Date: los setTimeout de waitFor siguen siendo reales.
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T12:00:00'));
     vi.clearAllMocks();
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('sin conteo muestra "Empezar"', async () => {
