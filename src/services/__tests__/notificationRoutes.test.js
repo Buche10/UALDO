@@ -4,6 +4,7 @@ import {
   sanitizeActionParams,
   resolveNotificationRoute,
 } from '../notificationRoutes';
+import { todayDateString } from '../dateStrings';
 import { ABILITIES } from '../permissions';
 import * as apiClient from '../apiClient';
 
@@ -32,7 +33,8 @@ describe('notificationRoutes security and routing', () => {
       expect(ALLOWED_SCREENS.has('mesas_abiertas')).toBe(true);
       expect(ALLOWED_SCREENS.has('ajustes_runfood')).toBe(true);
       expect(ALLOWED_SCREENS.has('diferencias_runfood')).toBe(true);
-      expect(ALLOWED_SCREENS.size).toBe(18);
+      expect(ALLOWED_SCREENS.has('carnes_cocina')).toBe(true);
+      expect(ALLOWED_SCREENS.size).toBe(19);
     });
   });
 
@@ -323,6 +325,34 @@ describe('notificationRoutes security and routing', () => {
         tab: 'mas',
         subView: 'ajustes_runfood',
         params: {},
+      });
+    });
+
+    it('resolves carnes_cocina with valid fecha and falls back to today when invalid (Brief 67p)', () => {
+      const today = todayDateString();
+
+      expect(ALLOWED_SCREENS.has('carnes_cocina')).toBe(true);
+      expect(resolveNotificationRoute('carnes_cocina', { fecha: '2026-11-30' })).toEqual({
+        tab: 'carnes',
+        params: { fecha: '2026-11-30' },
+      });
+      expect(
+        resolveNotificationRoute('carnes_cocina', {
+          fecha: '2026-02-30',
+          url: 'https://evil.example',
+          id: 99,
+        })
+      ).toEqual({
+        tab: 'carnes',
+        params: { fecha: today },
+      });
+      expect(resolveNotificationRoute('carnes_cocina', { fecha: '30-11-2026' })).toEqual({
+        tab: 'carnes',
+        params: { fecha: today },
+      });
+      expect(resolveNotificationRoute('carnes_cocina')).toEqual({
+        tab: 'carnes',
+        params: { fecha: today },
       });
     });
 

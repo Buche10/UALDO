@@ -1,5 +1,7 @@
 import { can, ABILITIES } from './permissions';
 import { getStoredUser } from './apiClient';
+import { todayDateString } from './dateStrings';
+import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
 
 /**
  * Lista blanca de pantallas de navegación para avisos del motor.
@@ -20,6 +22,8 @@ import { getStoredUser } from './apiClient';
  *   detalle del cierre de esa fecha; en otro caso abre Mesas abiertas (Brief 47p).
  * - 'ajustes_runfood': pestaña Más, subvista Ajustes de RunFood; con
  *   `params.fecha` abre la hoja de esa fecha (Brief 48p).
+ * - 'carnes_cocina': pestaña Carnes; con `params.fecha` válido abre esa fecha,
+ *   si la fecha no es válida abre hoy (Brief 67p).
  */
 export const ALLOWED_SCREENS = new Set([
   'inventario',
@@ -40,6 +44,7 @@ export const ALLOWED_SCREENS = new Set([
   'mesas_abiertas',
   'ajustes_runfood',
   'diferencias_runfood',
+  'carnes_cocina',
 ]);
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -170,6 +175,11 @@ export const resolveNotificationRoute = (action, explicitParams = {}, userContex
     case 'diferencias_runfood': {
       const fecha = cleanParams.fecha;
       return { tab: 'mas', subView: 'diferencias_runfood', params: typeof fecha === 'string' ? { fecha } : {} };
+    }
+
+    case 'carnes_cocina': {
+      const fecha = isValidIsoDate(cleanParams.fecha) ? cleanParams.fecha : todayDateString();
+      return { tab: 'carnes', params: { fecha } };
     }
 
     case 'pedido':
