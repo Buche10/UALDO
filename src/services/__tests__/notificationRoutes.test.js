@@ -364,3 +364,99 @@ describe('notificationRoutes security and routing', () => {
     });
   });
 });
+
+describe('notificationRoutes con personal de base (Brief 69p)', () => {
+  const kitchenStaff = {
+    id: 21,
+    capabilities: { role: 'kitchen_staff', abilities: [ABILITIES.MEAT_KITCHEN_VIEW] },
+  };
+  const loungeHead = {
+    id: 6,
+    capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER, ABILITIES.MEAT_KITCHEN_VIEW] },
+  };
+  const MORE_SCREENS = [
+    ['inventario', { subView: 'daily_close' }],
+    ['pedidos', { id: 5 }],
+    ['cierre_caja', { date: '2026-11-02' }],
+    ['daily_close', { fecha: '2026-11-02' }],
+    ['retiros', {}],
+    ['incidencia', { id: 9 }],
+    ['assets', {}],
+    ['reserva', {}],
+    ['mesas_abiertas', { fecha: '2026-11-02' }],
+    ['ajustes_runfood', { fecha: '2026-11-02' }],
+    ['diferencias_runfood', { fecha: '2026-11-02' }],
+  ];
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('toda pantalla que lleva a Más abre Ualdo sin subvista ni parámetros para un empleado', () => {
+    for (const [screen, params] of MORE_SCREENS) {
+      expect(resolveNotificationRoute(screen, params, kitchenStaff)).toEqual({ tab: 'ualdo', params: {} });
+    }
+  });
+
+  it('lee el cargo también en user.role y aplica a lounge_staff y staff', () => {
+    for (const role of ['kitchen_staff', 'lounge_staff', 'staff']) {
+      expect(resolveNotificationRoute('inventario', {}, { id: 3, role })).toEqual({ tab: 'ualdo', params: {} });
+    }
+  });
+
+  it('usa el usuario guardado si no se pasa el contexto, como hace el panel de avisos', () => {
+    vi.spyOn(apiClient, 'getStoredUser').mockReturnValue(kitchenStaff);
+
+    expect(resolveNotificationRoute({ screen: 'pedidos', params: { id: 5 } })).toEqual({ tab: 'ualdo', params: {} });
+  });
+
+  it('carnes_cocina sigue llevando a Carnes y el chat sigue llevando a Ualdo', () => {
+    expect(resolveNotificationRoute('carnes_cocina', { fecha: '2026-11-30' }, kitchenStaff)).toEqual({
+      tab: 'carnes',
+      params: { fecha: '2026-11-30' },
+    });
+    expect(resolveNotificationRoute('chat', {}, kitchenStaff)).toEqual({ tab: 'ualdo', params: {} });
+  });
+
+  it('un aviso que hoy abre con subvista o parámetros conserva su destino para un jefe', () => {
+    expect(resolveNotificationRoute('inventario', { subView: 'daily_close' }, loungeHead)).toEqual({
+      tab: 'mas',
+      subView: 'daily_close',
+      params: { subView: 'daily_close' },
+    });
+    expect(resolveNotificationRoute('pedidos', { id: 5 }, loungeHead)).toEqual({
+      tab: 'mas',
+      subView: 'pedidos',
+      params: { id: 5 },
+    });
+  });
+
+  it('administración y dueño no cambian su destino', () => {
+    const admin = { id: 1, capabilities: { role: 'admin', abilities: [ABILITIES.CASH_REVIEW] } };
+    const owner = { id: 2, capabilities: { is_owner: true, role: 'owner' } };
+
+    for (const user of [admin, owner]) {
+      expect(resolveNotificationRoute('cierre_caja', { date: '2026-11-02' }, user).tab).toBe('mas');
+      expect(resolveNotificationRoute('ajustes_runfood', {}, user)).toEqual({
+        tab: 'mas',
+        subView: 'ajustes_runfood',
+        params: {},
+      });
+    }
+  });
+
+  it('un dueño con un cargo de base no se redirige', () => {
+    const owner = { id: 2, role: 'staff', capabilities: { is_owner: true } };
+
+    expect(resolveNotificationRoute('pedidos', {}, owner).tab).toBe('mas');
+  });
+
+  it('la lista blanca y la validación de parámetros siguen igual', () => {
+    expect(ALLOWED_SCREENS.has('cierre_inventario')).toBe(false);
+    expect(resolveNotificationRoute('cierre_inventario', {}, kitchenStaff)).toBeNull();
+    expect(resolveNotificationRoute('chat', { url: 'https://evil.example', id: 3 }, kitchenStaff)).toEqual({
+      tab: 'ualdo',
+      params: { id: 3 },
+    });
+  });
+});

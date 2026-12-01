@@ -6,6 +6,8 @@ import {
   AREA_LABELS,
   can,
   canAny,
+  isFrontlineEmployee,
+  canOpenMoreMenu,
   roleLabel,
   userArea,
 } from '../permissions';
@@ -150,5 +152,45 @@ describe('permissions service (Brief 30p)', () => {
       expect(userArea({ capabilities: { role: ROLES.LOUNGE_HEAD } })).toBe('lounge');
       expect(userArea({ capabilities: { role: ROLES.ADMIN } })).toBe(null);
     });
+  });
+});
+
+describe('isFrontlineEmployee y canOpenMoreMenu (Brief 69p)', () => {
+  const withRole = (role) => ({ id: 1, capabilities: { role, abilities: [] } });
+
+  it('es personal de base para kitchen_staff, lounge_staff y staff, venga en capabilities.role o en role', () => {
+    for (const role of [ROLES.KITCHEN_STAFF, ROLES.LOUNGE_STAFF, ROLES.STAFF]) {
+      expect(isFrontlineEmployee(withRole(role))).toBe(true);
+      expect(isFrontlineEmployee({ id: 1, role })).toBe(true);
+    }
+  });
+
+  it('no es personal de base para dueño, administración ni jefes', () => {
+    for (const role of [ROLES.OWNER, ROLES.ADMIN, ROLES.KITCHEN_HEAD, ROLES.LOUNGE_HEAD]) {
+      expect(isFrontlineEmployee(withRole(role))).toBe(false);
+      expect(isFrontlineEmployee({ id: 1, role })).toBe(false);
+    }
+  });
+
+  it('un dueño no es personal de base aunque tenga un cargo de base', () => {
+    expect(isFrontlineEmployee({ id: 1, capabilities: { is_owner: true, role: ROLES.STAFF } })).toBe(false);
+    expect(isFrontlineEmployee({ id: 1, role: ROLES.KITCHEN_STAFF, capabilities: { is_owner: true } })).toBe(false);
+  });
+
+  it('un cargo desconocido, sin cargo o null no es personal de base', () => {
+    expect(isFrontlineEmployee(withRole('warehouse'))).toBe(false);
+    expect(isFrontlineEmployee(withRole(''))).toBe(false);
+    expect(isFrontlineEmployee({ id: 1, capabilities: { abilities: [] } })).toBe(false);
+    expect(isFrontlineEmployee({ id: 1 })).toBe(false);
+    expect(isFrontlineEmployee(null)).toBe(false);
+  });
+
+  it('canOpenMoreMenu es lo contrario de ser personal de base', () => {
+    const staff = withRole(ROLES.LOUNGE_STAFF);
+    const head = withRole(ROLES.LOUNGE_HEAD);
+
+    expect(canOpenMoreMenu(staff)).toBe(false);
+    expect(canOpenMoreMenu(head)).toBe(true);
+    expect(canOpenMoreMenu(null)).toBe(true);
   });
 });
