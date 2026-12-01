@@ -1,4 +1,4 @@
-import { can, ABILITIES } from './permissions';
+import { can, ABILITIES, isFrontlineEmployee } from './permissions';
 import { getStoredUser } from './apiClient';
 import { todayDateString } from './dateStrings';
 import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
@@ -24,6 +24,10 @@ import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
  *   `params.fecha` abre la hoja de esa fecha (Brief 48p).
  * - 'carnes_cocina': pestaña Carnes; con `params.fecha` válido abre esa fecha,
  *   si la fecha no es válida abre hoy (Brief 67p).
+ *
+ * Brief 69p: el personal de base (kitchen_staff, lounge_staff y staff) no tiene
+ * la pestaña "Más" en la PWA. Para ellos, cualquier pantalla de esta lista que
+ * lleve a "Más" abre el chat de Ualdo. Los demás cargos no cambian.
  */
 export const ALLOWED_SCREENS = new Set([
   'inventario',
@@ -88,15 +92,15 @@ export const sanitizeActionParams = (params) => {
 };
 
 /**
- * Resuelve el destino de navegación interna para la PWA a partir de una acción de aviso.
- * Devuelve null si la pantalla no está en la lista blanca o si no se debe navegar.
+ * Resuelve el destino de navegación por pantalla, sin mirar la pestaña "Más".
+ * Devuelve null si la pantalla no está en la lista blanca.
  *
  * @param {Object} action { screen, params }
  * @param {Object} explicitParams
  * @param {Object|null} userContext
  * @returns {{ tab: string, subView?: string, params?: Object } | null}
  */
-export const resolveNotificationRoute = (action, explicitParams = {}, userContext = null) => {
+const resolveScreenRoute = (action, explicitParams = {}, userContext = null) => {
   if (!action) {
     return null;
   }
@@ -199,4 +203,28 @@ export const resolveNotificationRoute = (action, explicitParams = {}, userContex
     default:
       return null;
   }
+};
+
+/**
+ * Resuelve el destino de navegación interna para la PWA a partir de una acción
+ * de aviso. Devuelve null si la pantalla no está en la lista blanca.
+ * Brief 69p: si el usuario es personal de base y el destino es la pestaña
+ * "Más", abre el chat de Ualdo sin subvista ni parámetros.
+ *
+ * @param {Object} action { screen, params }
+ * @param {Object} explicitParams
+ * @param {Object|null} userContext
+ * @returns {{ tab: string, subView?: string, params?: Object } | null}
+ */
+export const resolveNotificationRoute = (action, explicitParams = {}, userContext = null) => {
+  const route = resolveScreenRoute(action, explicitParams, userContext);
+  if (!route || route.tab !== 'mas') {
+    return route;
+  }
+
+  if (isFrontlineEmployee(userContext || getStoredUser())) {
+    return { tab: 'ualdo', params: {} };
+  }
+
+  return route;
 };

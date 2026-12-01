@@ -11,11 +11,15 @@ import {
   Tags,
   CalendarDays,
   FileText,
+  Beef,
+  Utensils,
 } from 'lucide-react';
-import { can, canAny, ABILITIES } from '../../services/permissions';
+import { can, canAny, ABILITIES, isFrontlineEmployee } from '../../services/permissions';
 import { listWithdrawals } from '../../services/withdrawalsClient';
 import { countMyPendingWithdrawals } from '../withdrawals/withdrawalHelpers';
 import { useLotItems } from '../../hooks/useLotItems';
+
+const MAX_VISIBLE_SUGGESTIONS = 6;
 
 const PROBLEM_SUGGESTION = {
   label: 'Reportar un problema',
@@ -67,6 +71,40 @@ const withUniqueLabels = (suggestions) => {
   });
 };
 
+/**
+ * Tareas del día del personal de base (Brief 69p). Estos cargos trabajan solo
+ * con el chat, así que sus tareas van primero y cada una sale según su permiso.
+ */
+const frontlineTaskSuggestions = (user) => {
+  const suggestions = [];
+
+  if (canAny(user, [ABILITIES.INVENTORY_COUNT_KITCHEN, ABILITIES.INVENTORY_COUNT_LOUNGE])) {
+    suggestions.push({
+      label: 'Contar el cierre del día',
+      prompt: 'Quiero contar el cierre del día',
+      icon: ClipboardList,
+    });
+  }
+
+  if (can(user, ABILITIES.CASH_REGISTER) && !can(user, ABILITIES.CASH_REVIEW)) {
+    suggestions.push({
+      label: 'Declarar mi caja',
+      prompt: 'Quiero declarar el cierre de caja de hoy',
+      icon: Calculator,
+    });
+  }
+
+  if (canAny(user, [ABILITIES.ASSETS_COUNT_KITCHEN, ABILITIES.ASSETS_COUNT_LOUNGE])) {
+    suggestions.push({ label: 'Contar la vajilla', prompt: 'Quiero contar la vajilla', icon: Utensils });
+  }
+
+  if (can(user, ABILITIES.MEAT_KITCHEN_VIEW)) {
+    suggestions.push({ label: 'Ver las carnes de cocina', prompt: '¿Cuánta carne hay en cocina?', icon: Beef });
+  }
+
+  return suggestions;
+};
+
 export default function SuggestionChips({
   user,
   onSelectChip,
@@ -101,7 +139,10 @@ export default function SuggestionChips({
   }, [canDeclareWithdrawal, userId, propHasOpen]);
 
   const hasOpenWithdrawals = propHasOpen !== undefined ? propHasOpen : internalHasOpen;
-  const suggestions = [...roleGroup(role, hasDecide)];
+  // Personal de base (Brief 69p): sus tareas van antes que las de su área.
+  const isFrontline = isFrontlineEmployee(user);
+  const frontlineTasks = isFrontline ? frontlineTaskSuggestions(user) : [];
+  const suggestions = [...frontlineTasks, ...roleGroup(role, hasDecide)];
 
   if (canDeclareWithdrawal) {
     suggestions.push({
@@ -118,7 +159,8 @@ export default function SuggestionChips({
     suggestions.push({ label: 'Registrar horas extra', prompt: 'Quiero registrar horas extra', icon: Clock });
   }
 
-  if (canDeclareCashClose) {
+  // Para el personal de base el cierre de caja ya está entre sus tareas, como "Declarar mi caja".
+  if (canDeclareCashClose && !isFrontline) {
     suggestions.push({
       label: 'Hacer el cierre de caja',
       prompt: 'Quiero declarar el cierre de caja de hoy',
@@ -148,7 +190,7 @@ export default function SuggestionChips({
 
   suggestions.push(PROBLEM_SUGGESTION);
 
-  const visibleSuggestions = withUniqueLabels(suggestions).slice(0, 5);
+  const visibleSuggestions = withUniqueLabels(suggestions).slice(0, MAX_VISIBLE_SUGGESTIONS);
 
   return (
     <div className="assistant-chips-container" role="toolbar" aria-label="Sugerencias rápidas">

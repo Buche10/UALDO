@@ -64,7 +64,7 @@ describe('SuggestionChips por cargo (Brief 42p)', () => {
     expect(screen.getByRole('button', { name: 'Cargar una factura' })).toBeInTheDocument();
   });
 
-  it('nunca muestra más de cinco accesos', async () => {
+  it('nunca muestra más de seis accesos (Brief 69p)', async () => {
     vi.spyOn(inventoryClient, 'listInventory').mockResolvedValue({
       ok: true,
       data: { items: [{ id: 1, name: 'Lomo de res', requires_lot: true }], meta: { current_page: 1, last_page: 1 } },
@@ -77,7 +77,7 @@ describe('SuggestionChips por cargo (Brief 42p)', () => {
     />);
 
     const toolbar = await screen.findByRole('toolbar', { name: /sugerencias rápidas/i });
-    expect(within(toolbar).getAllByRole('button').length).toBeLessThanOrEqual(5);
-    expect(within(toolbar).getAllByRole('button')).toHaveLength(5);
+    expect(within(toolbar).getAllByRole('button').length).toBeLessThanOrEqual(6);
+    expect(within(toolbar).getAllByRole('button')).toHaveLength(6);
   });
 });

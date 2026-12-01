@@ -13,7 +13,7 @@ import { getSettings, saveSettings } from './services/storage';
 import { getRegisteredApps, saveRegisteredApps } from './services/appEcosystem';
 import { isAuthenticated, fetchMe, getUser, logout } from './services/auth';
 import { UNAUTHORIZED_SESSION_MESSAGE, PASSWORD_CHANGE_REQUIRED_EVENT } from './services/apiClient';
-import { can, ABILITIES } from './services/permissions';
+import { can, canOpenMoreMenu, ABILITIES } from './services/permissions';
 import { useUnreadCount } from './hooks/useUnreadCount';
 
 export default function App() {
@@ -126,9 +126,33 @@ export default function App() {
     }
   }, [activeTab, canViewMeat]);
 
+  // Pestaña Más (Brief 69p): el personal de base trabaja solo con el chat. Si
+  // queda en Más (por ejemplo, cambia de cargo con la pestaña abierta), vuelve a
+  // Ualdo y se descartan la subvista y los parámetros.
+  const canOpenMore = canOpenMoreMenu(user);
+
+  useEffect(() => {
+    if (activeTab === 'mas' && !canOpenMore) {
+      setActiveTab('ualdo');
+      setNegociosSubView('overview');
+      setNegociosParams(null);
+    }
+  }, [activeTab, canOpenMore]);
+
   const handleNotificationNavigate = (target) => {
     if (!target) return;
     const legacyTabs = { negocios: 'mas', asistente: 'ualdo' };
+    const tab = legacyTabs[target.tab] || target.tab;
+
+    // Un aviso que lleva a Más abre el chat para el personal de base (Brief 69p).
+    if (tab === 'mas' && !canOpenMore) {
+      setActiveTab('ualdo');
+      setNegociosSubView('overview');
+      setNegociosParams(null);
+      setShowNotifications(false);
+      return;
+    }
+
     if (target.tab) {
       setActiveTab(legacyTabs[target.tab] || target.tab);
     }
@@ -202,8 +226,8 @@ export default function App() {
           )
         )}
 
-        {/* Pestaña 2: Más (módulos de Negocios y acceso a Ualdo Teams) */}
-        {activeTab === 'mas' && (
+        {/* Pestaña 2: Más (módulos de Negocios y acceso a Ualdo Teams). El personal de base no la tiene (Brief 69p) */}
+        {activeTab === 'mas' && canOpenMore && (
           authenticated ? (
             <MasView
               registeredApps={registeredApps}

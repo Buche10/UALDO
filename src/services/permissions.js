@@ -114,6 +114,34 @@ export function canAny(user, abilities = []) {
   return abilities.some((ability) => can(user, ability));
 }
 
+const FRONTLINE_ROLES = new Set([ROLES.KITCHEN_STAFF, ROLES.LOUNGE_STAFF, ROLES.STAFF]);
+
+/**
+ * Determina si el usuario es personal de base (Brief 69p): cocina, salón o
+ * personal sin área. En la PWA estos cargos trabajan solo con el chat de Ualdo.
+ * Un dueño (capabilities.is_owner), un cargo desconocido o null dan false.
+ * Es una función pura: no lee almacenamiento.
+ *
+ * @param {object|null} user
+ * @returns {boolean}
+ */
+export function isFrontlineEmployee(user) {
+  if (!user || user?.capabilities?.is_owner) return false;
+  const role = user?.capabilities?.role || user?.role;
+  return FRONTLINE_ROLES.has(role);
+}
+
+/**
+ * Determina si el usuario puede abrir la pestaña "Más" de la PWA (Brief 69p).
+ * Solo ordena la pantalla: los permisos siguen resolviéndose en el motor.
+ *
+ * @param {object|null} user
+ * @returns {boolean}
+ */
+export function canOpenMoreMenu(user) {
+  return !isFrontlineEmployee(user);
+}
+
 /**
  * Devuelve la etiqueta en español del cargo del usuario.
  *
