@@ -34,7 +34,8 @@ describe('notificationRoutes security and routing', () => {
       expect(ALLOWED_SCREENS.has('ajustes_runfood')).toBe(true);
       expect(ALLOWED_SCREENS.has('diferencias_runfood')).toBe(true);
       expect(ALLOWED_SCREENS.has('carnes_cocina')).toBe(true);
-      expect(ALLOWED_SCREENS.size).toBe(19);
+      expect(ALLOWED_SCREENS.has('ingresos')).toBe(true);
+      expect(ALLOWED_SCREENS.size).toBe(20);
     });
   });
 
@@ -458,5 +459,38 @@ describe('notificationRoutes con personal de base (Brief 69p)', () => {
       tab: 'ualdo',
       params: { id: 3 },
     });
+  });
+});
+
+describe('notificationRoutes con ingresos (Brief 63p)', () => {
+  const owner = { id: 1, capabilities: { is_owner: true, role: 'owner' } };
+  const kitchenStaff = { id: 2, capabilities: { role: 'kitchen_staff', abilities: [ABILITIES.INVENTORY_INGRESOS_REGISTER] } };
+
+  it('con un id válido abre el detalle del ingreso para la dueña', () => {
+    expect(resolveNotificationRoute({ screen: 'ingresos', params: { id: '42', url: 'https://evil.example' } }, {}, owner)).toEqual({
+      tab: 'mas',
+      subView: 'ingresos',
+      params: { id: 42 },
+    });
+  });
+
+  it('con una fecha válida filtra por aprobar', () => {
+    expect(resolveNotificationRoute('ingresos', { fecha: '2026-11-30' }, owner)).toEqual({
+      tab: 'mas',
+      subView: 'ingresos',
+      params: { fecha: '2026-11-30' },
+    });
+  });
+
+  it('con parámetros inválidos los descarta', () => {
+    expect(resolveNotificationRoute('ingresos', { id: 'abc', fecha: '30/11/2026', status: 'otro' }, owner)).toEqual({
+      tab: 'mas',
+      subView: 'ingresos',
+      params: {},
+    });
+  });
+
+  it('el aviso de rechazo a un kitchen_staff abre el chat (Brief 69p)', () => {
+    expect(resolveNotificationRoute('ingresos', { id: 42 }, kitchenStaff)).toEqual({ tab: 'ualdo', params: {} });
   });
 });

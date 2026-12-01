@@ -18,6 +18,7 @@ import ActivityView from '../activity/ActivityView';
 import ControlSheetsView from '../controlSheets/ControlSheetsView';
 import RunfoodAdjustmentsView from '../runfoodAdjustments/RunfoodAdjustmentsView';
 import RunfoodComparisonView from '../runfoodComparison/RunfoodComparisonView';
+import IngresosView from '../ingresos/IngresosView';
 import { can, ABILITIES } from '../../services/permissions';
 
 const renderPurchases = ({ user, onNavigate }) => (
@@ -125,6 +126,14 @@ const RENDERERS = {
   diferencias_runfood: ({ negociosParams, onNavigate }) => (
     <RunfoodComparisonView
       initialDate={negociosParams?.fecha}
+      onBack={() => onNavigate('overview')}
+    />
+  ),
+  ingresos: ({ user, negociosParams, onNavigate }) => (
+    <IngresosView
+      user={user}
+      initialId={negociosParams?.id}
+      initialFecha={negociosParams?.fecha}
       onBack={() => onNavigate('overview')}
     />
   ),

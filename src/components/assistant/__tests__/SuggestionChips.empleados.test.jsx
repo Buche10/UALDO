@@ -130,3 +130,58 @@ describe('SuggestionChips con personal de base (Brief 69p)', () => {
     ]);
   });
 });
+
+describe('SuggestionChips con ingresos (Brief 63p)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(inventoryClient, 'listInventory').mockResolvedValue(emptyInventory);
+  });
+
+  it('kitchen_staff con register ve anotar lo que llegó y mis ingresos, y conserva sus tareas del 69p', async () => {
+    const onSelect = vi.fn();
+    renderChips(employee(ROLES.KITCHEN_STAFF, [
+      ABILITIES.INVENTORY_INGRESOS_REGISTER,
+      ABILITIES.INVENTORY_COUNT_KITCHEN,
+      ABILITIES.ASSETS_COUNT_KITCHEN,
+    ]), onSelect);
+
+    const anotar = await screen.findByRole('button', { name: 'Anotar lo que llegó' });
+    expect(screen.getByRole('button', { name: 'Mis ingresos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Contar el cierre del día' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Contar la vajilla' })).toBeInTheDocument();
+
+    fireEvent.click(anotar);
+    fireEvent.click(screen.getByRole('button', { name: 'Mis ingresos' }));
+    expect(onSelect).toHaveBeenNthCalledWith(1, 'Quiero anotar lo que llegó hoy');
+    expect(onSelect).toHaveBeenNthCalledWith(2, '¿Cómo van mis ingresos?');
+  });
+
+  it('sin register no ve las sugerencias de ingresos', () => {
+    renderChips(employee(ROLES.LOUNGE_STAFF, [ABILITIES.INVENTORY_COUNT_LOUNGE]));
+
+    expect(screen.queryByRole('button', { name: 'Anotar lo que llegó' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mis ingresos' })).toBeNull();
+  });
+
+  it('con más de seis sugerencias, las tareas del 69p y anotar lo que llegó van antes que reportar un problema', () => {
+    renderChips(employee(ROLES.KITCHEN_STAFF, [
+      ABILITIES.INVENTORY_INGRESOS_REGISTER,
+      ABILITIES.INVENTORY_COUNT_KITCHEN,
+      ABILITIES.CASH_REGISTER,
+      ABILITIES.ASSETS_COUNT_KITCHEN,
+      ABILITIES.MEAT_KITCHEN_VIEW,
+      ABILITIES.WITHDRAWALS_DECLARE,
+      ABILITIES.OVERTIME_REGISTER_KITCHEN,
+    ]));
+
+    const labels = toolbarChips().map((chip) => chip.textContent);
+    expect(labels).toEqual([
+      'Contar el cierre del día',
+      'Declarar mi caja',
+      'Contar la vajilla',
+      'Ver las carnes de cocina',
+      'Anotar lo que llegó',
+      'Mis ingresos',
+    ]);
+  });
+});

@@ -72,12 +72,16 @@ export function useMovementSubmit({ item, onClose, onMovementRegistered }) {
     setSubmitting(false);
 
     if (res.ok) {
+      // Brief 63p: una entrada que el motor guarda como ingreso (202) queda pendiente de aprobación.
+      const isPending = res.status === 202 || res.data?.status === 'pending_approval';
       const isIdempotent = res.data?.status === 'idempotent';
       clientUuidRef.current = generateClientUuid();
       onMovementRegistered({
         success: true,
-        message: isIdempotent ? 'Movimiento ya estaba registrado.' : 'Movimiento registrado con éxito.',
-        item: res.data?.item,
+        message: isPending
+          ? 'Lo anoté como ingreso; queda pendiente de aprobación de la dueña.'
+          : isIdempotent ? 'Movimiento ya estaba registrado.' : 'Movimiento registrado con éxito.',
+        item: isPending ? undefined : res.data?.item,
       });
       onClose();
     } else {
