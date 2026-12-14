@@ -19,11 +19,18 @@ describe('Android version calculation', () => {
     expect(calculateAndroidVersionCode('1.2.3')).toBe(10203);
   });
 
-  it('calculates correct versionCode for package.json current version', () => {
+  it('calculates a valid versionCode for package.json current version', () => {
     const pkgPath = resolve(__dirname, '../../package.json');
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const parts = pkg.version.split('.').map((p) => parseInt(p, 10));
     const code = calculateAndroidVersionCode(pkg.version);
-    expect(code).toBe(calculateAndroidVersionCode('1.3.0'));
+
+    // build.gradle codifica minor y patch con dos cifras: deben quedar bajo 100
+    // para que versionCode no choque entre versiones.
+    expect(parts[1]).toBeLessThan(100);
+    expect(parts[2]).toBeLessThan(100);
+    expect(code).toBe(parts[0] * 10000 + parts[1] * 100 + parts[2]);
+    expect(code).toBeGreaterThanOrEqual(10000);
   });
 
   it('throws for invalid version format', () => {
