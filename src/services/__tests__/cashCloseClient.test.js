@@ -5,6 +5,7 @@ import {
   isValidDeclarationDate,
   DIFFERENCE_CAUSES,
   DIFFERENCE_CAUSE_LABELS,
+  RECOUNT_MESSAGE,
   listCloses,
   getClose,
   reviewClose,
@@ -361,9 +362,9 @@ describe('cashCloseClient', () => {
         status: 409,
         data: {
           code: 'recount',
-          message: 'Hay una diferencia de USD 10.00 en efectivo. Vuelve a contar antes de seguir.',
+          message: 'Lo que contaste no coincide con lo vendido en RunFood. '
+            + 'Vuelve a contar todo (efectivo, vouchers y transferencias) y envía de nuevo.',
           medio: 'efectivo',
-          diferencia: 1000,
         },
       });
 
@@ -373,8 +374,40 @@ describe('cashCloseClient', () => {
       expect(res.isRecount).toBe(true);
       expect(res.recount).toBe(true);
       expect(res.medio).toBe('efectivo');
-      expect(res.diferencia).toBe(1000);
-      expect(res.message).toContain('Vuelve a contar antes de seguir');
+      expect(res.message).toBe(RECOUNT_MESSAGE);
+      expect(res.error).toBe(RECOUNT_MESSAGE);
+    });
+
+    it('no copia la diferencia del 409, aunque el motor viejo la mande (Brief 70p)', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        ok: false,
+        status: 409,
+        data: {
+          code: 'recount',
+          message: 'Lo que contaste no coincide con lo vendido en RunFood. '
+            + 'Vuelve a contar todo (efectivo, vouchers y transferencias) y envía de nuevo.',
+          medio: 'efectivo',
+          diferencia: 1000,
+        },
+      });
+
+      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00' });
+      expect(res.isRecount).toBe(true);
+      expect(res.diferencia).toBeUndefined();
+      expect(res.message).toBe(RECOUNT_MESSAGE);
+    });
+
+    it('usa el mensaje de recuento sin montos cuando el motor no manda texto', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        ok: false,
+        status: 409,
+        data: { code: 'recount' },
+      });
+
+      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00' });
+      expect(res.message).toBe(RECOUNT_MESSAGE);
+      expect(res.error).toBe(RECOUNT_MESSAGE);
+      expect(RECOUNT_MESSAGE).not.toMatch(/\d/);
     });
   });
 

@@ -171,7 +171,9 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
               <div key={m.medio} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '6px' }}>
                 <span style={{ textTransform: 'capitalize' }}>{m.etiqueta || m.medio}</span>
                 <div style={{ display: 'flex', gap: '12px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Esp: {formatUsd(m.esperado)}</span>
+                  {m.esperado !== null && m.esperado !== undefined && (
+                    <span style={{ color: 'var(--text-muted)' }}>Esp: {formatUsd(m.esperado)}</span>
+                  )}
                   <span>Decl: <strong>{formatUsd(m.declarado)}</strong></span>
                 </div>
               </div>
