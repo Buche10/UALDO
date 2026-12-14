@@ -1,11 +1,12 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { secondaryButton } from '../kitchenMeatStyles';
+import { DIALOG_Z_INDEX, secondaryButton } from '../kitchenMeatStyles';
 
 const BACKDROP = {
   position: 'fixed',
   inset: 0,
-  zIndex: 50,
+  zIndex: DIALOG_Z_INDEX,
   background: 'var(--overlay)',
   display: 'flex',
   alignItems: 'flex-end',
@@ -16,9 +17,9 @@ const BACKDROP = {
 const PANEL = {
   width: '100%',
   maxWidth: '480px',
-  maxHeight: '90vh',
+  maxHeight: 'calc(100dvh - 32px)',
   overflowY: 'auto',
-  padding: '20px',
+  padding: '20px 20px 0',
   borderRadius: '20px 20px 16px 16px',
   boxShadow: 'var(--shadow-dialog)',
   display: 'flex',
@@ -26,9 +27,24 @@ const PANEL = {
   gap: '14px',
 };
 
-/** Capa modal de los diálogos de la planilla, con botón de cerrar siempre accesible. */
-export default function SheetDialog({ title, titleId, onClose, busy, children }) {
-  return (
+const FOOTER = {
+  position: 'sticky',
+  bottom: 0,
+  margin: '0 -20px',
+  padding: '12px 20px calc(var(--safe-bottom, 0px) + 20px)',
+  background: 'var(--bg-card)',
+  borderTop: '1px solid var(--border-glass)',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+/**
+ * Capa modal de los diálogos de la planilla, con botón de cerrar siempre accesible.
+ * Se monta en `document.body` por encima de la barra inferior, y `footer` (el botón
+ * principal) queda fijo al final del panel aunque el teclado esté abierto.
+ */
+export default function SheetDialog({ title, titleId, onClose, busy, footer, children }) {
+  return createPortal(
     <div style={BACKDROP}>
       <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="glass-card" style={PANEL}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
@@ -46,7 +62,9 @@ export default function SheetDialog({ title, titleId, onClose, busy, children })
           </button>
         </div>
         {children}
+        {footer ? <div style={FOOTER}>{footer}</div> : <div aria-hidden="true" style={{ minHeight: '20px' }} />}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

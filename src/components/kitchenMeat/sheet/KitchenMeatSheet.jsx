@@ -1,19 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { PackagePlus, PlusCircle } from 'lucide-react';
-import { finishKitchenMeatSheet, saveKitchenMeatCount } from '../../../services/kitchenMeatSheetClient';
 import { ABILITIES, can } from '../../../services/permissions';
 import { daysAgoDateString } from '../../../services/dateStrings';
-import { errorAlert, mutedText, pillButton, secondaryButton, disabledButton } from '../kitchenMeatStyles';
+import { errorAlert, mutedText, pillButton, secondaryButton } from '../kitchenMeatStyles';
 import KitchenMeatWithdrawDialog from '../KitchenMeatWithdrawDialog';
 import SheetHeader from './SheetHeader';
 import SheetCutCard from './SheetCutCard';
 import ArrivalDialog from './ArrivalDialog';
 import VoidArrivalDialog from './VoidArrivalDialog';
-import { changedLines, groupSheetCuts, hasPendingChanges, LEAVE_DAY_MESSAGE, lineBatches, validateExistence } from './kitchenSheetHelpers';
+import SheetActions from './SheetActions';
+import { useSheetSubmit } from './useSheetSubmit';
+import { groupSheetCuts, hasPendingChanges, LEAVE_DAY_MESSAGE, validateExistence } from './kitchenSheetHelpers';
 
-const SAVE_NOTICE = 'Existencia guardada.';
-const FINISH_LABELS = { kitchen: 'Terminar planilla de cocina', warehouse: 'Terminar planilla de bodega' };
-const SAVE_LABELS = { kitchen: 'Guardar existencia de cocina', warehouse: 'Guardar existencia de bodega' };
 const LOCATIONS = ['kitchen', 'warehouse'];
 
 /**
@@ -23,9 +21,6 @@ const LOCATIONS = ['kitchen', 'warehouse'];
 export default function KitchenMeatSheet({ model, user, onNotice, onPendingChange }) {
   const [drafts, setDrafts] = useState({ kitchen: {}, warehouse: {} });
   const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(null);
-  const [missing, setMissing] = useState([]);
-  const [failure, setFailure] = useState(null);
   const [arrivalOpen, setArrivalOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -35,6 +30,13 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
   const canWithdraw = can(user, ABILITIES.MEAT_KITCHEN_WITHDRAW);
   const yesterday = daysAgoDateString(1);
   const pending = hasPendingChanges(cortes, drafts);
+  const submit = useSheetSubmit({
+    model,
+    cortes,
+    drafts,
+    onNotice,
+    onInvalid: (invalid) => setErrors((prev) => ({ ...prev, ...invalid })),
+  });
 
   // Los borradores viven en la planilla: la vista pregunta si quiere salir de ella.
   useEffect(() => {
@@ -54,58 +56,7 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
   const handleDayChange = (key) => {
     if (pending && !window.confirm(LEAVE_DAY_MESSAGE)) return;
     model.setDate(key === 'yesterday' ? yesterday : model.today);
-    setMissing([]);
-    setFailure(null);
-  };
-
-  const sendChanges = async (place) => {
-    const lines = changedLines(cortes, drafts, place);
-    let fresh = null;
-
-    for (const batch of lineBatches(lines)) {
-      const res = await saveKitchenMeatCount({ date: model.date, location: place, lines: batch });
-      if (!res.ok) return res;
-      fresh = res.data;
-    }
-    return { ok: true, data: fresh };
-  };
-
-  const handleSave = async (place) => {
-    if (saving) return;
-    setSaving(place);
-    setFailure(null);
-    const res = await sendChanges(place);
-    setSaving(null);
-
-    if (!res.ok) {
-      setFailure(res.error || 'No se pudo guardar la existencia.');
-      return;
-    }
-    if (res.data) model.applySheet(res.data);
-    onNotice(SAVE_NOTICE);
-  };
-
-  const handleFinish = async (place) => {
-    if (saving) return;
-    setSaving(place);
-    setFailure(null);
-    const saved = await sendChanges(place);
-    if (!saved.ok) {
-      setSaving(null);
-      setFailure(saved.error || 'No se pudo guardar la existencia.');
-      return;
-    }
-
-    const res = await finishKitchenMeatSheet({ date: model.date, location: place });
-    setSaving(null);
-    setMissing(res.faltantes ?? []);
-
-    if (!res.ok) {
-      setFailure(res.mensaje || res.error || 'No se pudo terminar la planilla.');
-      return;
-    }
-    onNotice(res.mensaje);
-    model.reload(model.date);
+    submit.reset();
   };
 
   const handleArrivalRegistered = (message) => {
@@ -126,7 +77,7 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
     model.reload(model.date);
   };
 
-  const busy = Boolean(saving);
+  const busy = Boolean(submit.saving);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -153,20 +104,6 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {LOCATIONS.map((place) => (
-          <SheetActions
-            key={place}
-            place={place}
-            pending={hasPendingChanges(cortes, drafts, place)}
-            saving={busy}
-            onSave={handleSave}
-            onFinish={handleFinish}
-          />
-        ))}
-      </div>
-
-      {failure && <p role="alert" style={errorAlert}>{failure}</p>}
 
       {model.error && (
         <div role="alert" style={{ ...errorAlert, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
@@ -184,13 +121,30 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
           groups={groupSheetCuts(cortes)}
           drafts={drafts}
           errors={errors}
-          missing={missing}
+          missing={submit.missing}
           busy={busy}
           canVoid={canVoid}
           onChange={handleCountChange}
           onVoid={setVoidTarget}
         />
       )}
+
+      {!model.loading && !model.error && model.data && cortes.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {LOCATIONS.map((place) => (
+            <SheetActions
+              key={place}
+              place={place}
+              pending={hasPendingChanges(cortes, drafts, place)}
+              saving={submit.saving}
+              onSave={submit.save}
+              onFinish={submit.finish}
+            />
+          ))}
+        </div>
+      )}
+
+      {submit.failure && <p role="alert" style={errorAlert}>{submit.failure}</p>}
 
       {arrivalOpen && (
         <ArrivalDialog cortes={cortes} onClose={() => setArrivalOpen(false)} onSuccess={handleArrivalRegistered} />
@@ -211,32 +165,6 @@ export default function KitchenMeatSheet({ model, user, onNotice, onPendingChang
           onSuccess={handleWithdrawn}
         />
       )}
-    </div>
-  );
-}
-
-/** Guardar y terminar de una ubicación, con el aviso de cambios sin guardar. */
-function SheetActions({ place, pending, saving, onSave, onFinish }) {
-  const label = place === 'kitchen' ? 'cocina' : 'bodega';
-  return (
-    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-      <button
-        type="button"
-        onClick={() => onSave(place)}
-        disabled={saving}
-        style={{ ...(pending ? pillButton : secondaryButton), ...(saving ? disabledButton : {}) }}
-      >
-        {saving === place ? 'Guardando...' : SAVE_LABELS[place]}
-      </button>
-      <button
-        type="button"
-        onClick={() => onFinish(place)}
-        disabled={saving}
-        style={{ ...secondaryButton, ...(saving ? disabledButton : {}) }}
-      >
-        {saving === place ? 'Enviando...' : FINISH_LABELS[place]}
-      </button>
-      {pending && <span style={{ ...mutedText, color: 'var(--warning)' }}>Cambios sin guardar en {label}</span>}
     </div>
   );
 }

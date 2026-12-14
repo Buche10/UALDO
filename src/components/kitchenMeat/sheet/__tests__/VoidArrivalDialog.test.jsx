@@ -58,6 +58,24 @@ describe('VoidArrivalDialog', () => {
     expect(props.onSuccess).not.toHaveBeenCalled();
   });
 
+  it('un error lanzado por el cliente se muestra y libera el botón (Brief 71p_fix)', async () => {
+    voidKitchenMeatArrival.mockRejectedValueOnce(new Error('El identificador de la llegada no es válido.'));
+    open();
+    fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: 'Se contó dos veces' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Anular llegada' }));
+
+    expect(await screen.findByText('El identificador de la llegada no es válido.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Anular llegada' }).disabled).toBe(false);
+  });
+
+  it('se monta en document.body por encima de la barra inferior', () => {
+    open();
+
+    const backdrop = screen.getByRole('dialog').parentElement;
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(Number(backdrop.style.zIndex)).toBeGreaterThan(100);
+  });
+
   it('nombró la llegada que se va a anular', () => {
     open();
 

@@ -93,15 +93,22 @@ export default function ArrivalDialog({ cortes, onClose, onSuccess }) {
     setBusy(true);
     setErrors({});
     setGeneralError(null);
-    const res = await createKitchenMeatArrival({
-      clientUuid: uuidRef.current,
-      inventoryItemId: cut.inventory_item_id,
-      portions: form.portions,
-      weightKg: form.weightKg,
-      wasteKg: form.wasteKg,
-      note: form.note,
-    });
-    setBusy(false);
+    let res;
+    try {
+      res = await createKitchenMeatArrival({
+        clientUuid: uuidRef.current,
+        inventoryItemId: cut.inventory_item_id,
+        portions: form.portions,
+        weightKg: form.weightKg,
+        wasteKg: form.wasteKg,
+        note: form.note,
+      });
+    } catch (error) {
+      setGeneralError(error?.message || FALLBACK_ERROR);
+      return;
+    } finally {
+      setBusy(false);
+    }
 
     if (!res.ok) {
       const mapped = Object.fromEntries(
@@ -120,7 +127,22 @@ export default function ArrivalDialog({ cortes, onClose, onSuccess }) {
   const hint = gramsHint(cut, form);
 
   return (
-    <SheetDialog title="Llegó carne" titleId="sheet-arrival-title" onClose={onClose} busy={busy}>
+    <SheetDialog
+      title="Llegó carne"
+      titleId="sheet-arrival-title"
+      onClose={onClose}
+      busy={busy}
+      footer={(
+        <button
+          type="button"
+          onClick={handleRegister}
+          disabled={!canSend}
+          style={{ ...pillButton, width: '100%', ...(canSend ? {} : disabledButton) }}
+        >
+          {busy ? 'Registrando...' : 'Registrar llegada'}
+        </button>
+      )}
+    >
       <p style={mutedText}>Las porciones entran a bodega al instante y la dueña recibe un aviso.</p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -189,15 +211,6 @@ export default function ArrivalDialog({ cortes, onClose, onSuccess }) {
 
       {!online && <p role="alert" style={errorAlert}>Necesitas conexión para registrar la llegada.</p>}
       {generalError && <p role="alert" style={errorAlert}>{generalError}</p>}
-
-      <button
-        type="button"
-        onClick={handleRegister}
-        disabled={!canSend}
-        style={{ ...pillButton, ...(canSend ? {} : disabledButton) }}
-      >
-        {busy ? 'Registrando...' : 'Registrar llegada'}
-      </button>
     </SheetDialog>
   );
 }

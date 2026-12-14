@@ -146,6 +146,26 @@ describe('ArrivalDialog', () => {
     expect(await screen.findByText('Las porciones de un corte en unidad son enteras.')).toBeTruthy();
   });
 
+  it('se monta en document.body por encima de la barra inferior (Brief 71p_fix)', () => {
+    open();
+
+    const dialog = screen.getByRole('dialog');
+    const backdrop = dialog.parentElement;
+    expect(backdrop.parentElement).toBe(document.body);
+    expect(Number(backdrop.style.zIndex)).toBeGreaterThan(100);
+  });
+
+  it('un error lanzado por el cliente se muestra y libera el botón', async () => {
+    createKitchenMeatArrival.mockRejectedValueOnce(new Error('Las porciones deben ser mayores que cero y hasta 2000.'));
+    open();
+    pick('Lomo');
+    fireEvent.change(screen.getByLabelText('Cuántas porciones salieron'), { target: { value: '190' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar llegada' }));
+
+    expect(await screen.findByText('Las porciones deben ser mayores que cero y hasta 2000.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Registrar llegada' }).disabled).toBe(false);
+  });
+
   it('cierra con el botón de cerrar', () => {
     const props = open();
 

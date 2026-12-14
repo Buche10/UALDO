@@ -69,12 +69,28 @@ export function changedLines(cortes, drafts, location) {
   return (cortes ?? [])
     .filter((cut) => {
       const entry = drafts?.[location]?.[cut.inventory_item_id];
-      return entry !== undefined && entry !== null && entry !== engineQuantity(cut, location);
+      if (entry === undefined || entry === null) return false;
+      const trimmed = String(entry).trim();
+      return trimmed !== '' && trimmed !== engineQuantity(cut, location);
     })
     .map((cut) => ({
       inventory_item_id: cut.inventory_item_id,
       counted_quantity: String(drafts[location][cut.inventory_item_id]).trim(),
     }));
+}
+
+/**
+ * Errores de lo escrito en una ubicación, por clave `ubicación:corte`.
+ * Vacío si todo lo que se va a enviar sirve.
+ */
+export function existenceErrors(cortes, drafts, location) {
+  return Object.fromEntries(
+    (cortes ?? [])
+      .map((cut) => [cut, drafts?.[location]?.[cut.inventory_item_id]])
+      .filter(([, entry]) => entry !== undefined && entry !== null)
+      .map(([cut, entry]) => [`${location}:${cut.inventory_item_id}`, validateExistence(entry, cut)])
+      .filter(([, message]) => message !== null),
+  );
 }
 
 /** true si hay algo escrito distinto a lo del motor. */

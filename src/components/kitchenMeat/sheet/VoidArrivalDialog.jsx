@@ -31,8 +31,15 @@ export default function VoidArrivalDialog({ arrival, cut, onClose, onSuccess }) 
 
     setBusy(true);
     setError(null);
-    const res = await voidKitchenMeatArrival({ id: arrival?.id, reason: motivo });
-    setBusy(false);
+    let res;
+    try {
+      res = await voidKitchenMeatArrival({ id: arrival?.id, reason: motivo });
+    } catch (caught) {
+      setError(caught?.message || FALLBACK_ERROR);
+      return;
+    } finally {
+      setBusy(false);
+    }
 
     if (!res.ok) {
       setError(res.error || FALLBACK_ERROR);
@@ -46,7 +53,22 @@ export default function VoidArrivalDialog({ arrival, cut, onClose, onSuccess }) 
   const canVoid = online && !busy;
 
   return (
-    <SheetDialog title="Anular llegada" titleId="sheet-void-title" onClose={onClose} busy={busy}>
+    <SheetDialog
+      title="Anular llegada"
+      titleId="sheet-void-title"
+      onClose={onClose}
+      busy={busy}
+      footer={(
+        <button
+          type="button"
+          onClick={handleVoid}
+          disabled={!canVoid}
+          style={{ ...pillButton, width: '100%', ...(canVoid ? {} : disabledButton) }}
+        >
+          {busy ? 'Anulando...' : 'Anular llegada'}
+        </button>
+      )}
+    >
       <p style={mutedText}>
         {formatQuantity(arrival?.portions)} {cut?.nombre ?? 'Corte'}
         {arrival?.hora ? ` · anotado a las ${arrival.hora}` : ''}
@@ -74,15 +96,6 @@ export default function VoidArrivalDialog({ arrival, cut, onClose, onSuccess }) 
 
       {!online && <p role="alert" style={errorAlert}>Necesitas conexión para anular la llegada.</p>}
       {error && <p role="alert" style={errorAlert}>{error}</p>}
-
-      <button
-        type="button"
-        onClick={handleVoid}
-        disabled={!canVoid}
-        style={{ ...pillButton, ...(canVoid ? {} : disabledButton) }}
-      >
-        {busy ? 'Anulando...' : 'Anular llegada'}
-      </button>
     </SheetDialog>
   );
 }

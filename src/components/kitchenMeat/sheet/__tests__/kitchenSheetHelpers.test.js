@@ -4,6 +4,7 @@ import {
   arrivalNotice,
   changedLines,
   engineQuantity,
+  existenceErrors,
   gramsHint,
   gramsPerPortion,
   groupSheetCuts,
@@ -63,6 +64,21 @@ describe('kitchenSheetHelpers', () => {
     expect(hasPendingChanges([lomo, picana], drafts)).toBe(true);
     expect(hasPendingChanges([lomo, picana], drafts, 'warehouse')).toBe(false);
     expect(hasPendingChanges([], {})).toBe(false);
+  });
+
+  it('un campo vacío no es una línea ni un cambio pendiente (Brief 71p_fix)', () => {
+    const drafts = { kitchen: { 12: '', 15: '   ' } };
+
+    expect(changedLines([lomo, picana], drafts, 'kitchen')).toEqual([]);
+    expect(hasPendingChanges([lomo, picana], drafts)).toBe(false);
+  });
+
+  it('junta los errores de lo escrito en una ubicación', () => {
+    const drafts = { kitchen: { 12: 'abc', 15: '2,5' }, warehouse: { 12: '3' } };
+
+    expect(existenceErrors([lomo, picana], drafts, 'kitchen')).toEqual({ 'kitchen:12': 'Anota un número entero.' });
+    expect(existenceErrors([lomo, picana], drafts, 'warehouse')).toEqual({});
+    expect(existenceErrors([lomo], { kitchen: { 12: '' } }, 'kitchen')).toEqual({});
   });
 
   it('corta las líneas en tandas de 30', () => {

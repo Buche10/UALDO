@@ -274,6 +274,66 @@ describe('KitchenMeatSheet', () => {
     expect(within(card('Lomo')).getByRole('button', { name: /Anular llegada/ })).toBeTruthy();
   });
 
+  describe('guardar y terminar nunca traban la planilla (Brief 71p_fix)', () => {
+    const kitchenField = (id) => document.getElementById(`sheet-count-kitchen-${id}`);
+    const saveKitchen = () => screen.getByRole('button', { name: 'Guardar existencia de cocina' });
+    const finishKitchen = () => screen.getByRole('button', { name: 'Terminar planilla de cocina' });
+
+    it('borrar una existencia guardada no la envía y los botones siguen habilitados', async () => {
+      const { onNotice } = renderSheet();
+      fireEvent.change(kitchenField(12), { target: { value: '' } });
+      fireEvent.click(saveKitchen());
+
+      await waitFor(() => expect(onNotice).toHaveBeenCalledWith('Existencia guardada.'));
+      expect(saveKitchenMeatCount).not.toHaveBeenCalled();
+      expect(saveKitchen().disabled).toBe(false);
+      expect(finishKitchen().disabled).toBe(false);
+    });
+
+    it('con un valor mal escrito no llama al motor y marca el campo', async () => {
+      renderSheet();
+      fireEvent.change(kitchenField(12), { target: { value: 'abc' } });
+      fireEvent.click(saveKitchen());
+
+      expect(await screen.findByText('Revisa los cortes marcados antes de guardar.')).toBeTruthy();
+      expect(within(card('Lomo')).getByText('Anota un número entero.')).toBeTruthy();
+      expect(saveKitchenMeatCount).not.toHaveBeenCalled();
+      expect(finishKitchenMeatSheet).not.toHaveBeenCalled();
+      expect(saveKitchen().disabled).toBe(false);
+    });
+
+    it('un error lanzado al terminar se muestra y los botones se recuperan', async () => {
+      finishKitchenMeatSheet.mockRejectedValueOnce(new Error('La fecha debe tener el formato AAAA-MM-DD.'));
+      renderSheet();
+      fireEvent.click(finishKitchen());
+
+      expect(await screen.findByText('La fecha debe tener el formato AAAA-MM-DD.')).toBeTruthy();
+      expect(finishKitchen().disabled).toBe(false);
+      expect(saveKitchen().disabled).toBe(false);
+    });
+
+    it('muestra Guardando... solo en el botón que se está enviando', async () => {
+      let resolve;
+      saveKitchenMeatCount.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+      renderSheet();
+      fireEvent.change(kitchenField(12), { target: { value: '18' } });
+      fireEvent.click(saveKitchen());
+
+      expect(await screen.findByRole('button', { name: 'Guardando...' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Terminar planilla de cocina' }).disabled).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Enviando...' })).toBeNull();
+      resolve({ ok: true, status: 200, data: normalizeKitchenMeatSheet(rawSheet) });
+      await waitFor(() => expect(saveKitchen().disabled).toBe(false));
+    });
+
+    it('los botones de guardar y terminar quedan después del último corte', () => {
+      renderSheet();
+      const lastCut = card('Picaña');
+      const follows = lastCut.compareDocumentPosition(saveKitchen()) & Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(follows).toBeTruthy();
+    });
+  });
+
   it('avisa cuando la planilla no carga', () => {
     renderSheet({ error: 'No se pudo cargar la planilla de carnes.', data: null });
 

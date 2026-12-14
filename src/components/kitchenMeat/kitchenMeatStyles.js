@@ -93,3 +93,9 @@ export const mutedText = {
   color: 'var(--text-muted)',
   lineHeight: 1.5,
 };
+
+/**
+ * Capa de los diálogos de Carnes: por encima de la barra inferior (`.bottom-nav`,
+ * z-index 100 en `src/styles/main.css`). Brief 71p_fix.
+ */
+export const DIALOG_Z_INDEX = 200;
