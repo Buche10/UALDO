@@ -33,6 +33,11 @@ export const DIFFERENCE_CAUSE_LABELS = Object.freeze({
   otro: 'Otro',
 });
 
+// Brief 70p: mensaje único del recuento, el mismo del motor (Brief 75). No lleva
+// montos ni nombra un medio, para que el jefe vuelva a contar a ciegas.
+export const RECOUNT_MESSAGE = 'Lo que contaste no coincide con lo vendido en RunFood. '
+  + 'Vuelve a contar todo (efectivo, vouchers y transferencias) y envía de nuevo.';
+
 /**
  * Valida si una fecha tiene formato YYYY-MM-DD y corresponde a un día de calendario real.
  *
@@ -359,15 +364,16 @@ export async function submitDeclaration(fecha, data = {}) {
   });
 
   if (res.status === 409 && (res.data?.code === 'recount' || res.data?.error === 'recount')) {
+    // Brief 70p: el recuento se maneja sin montos. No se copia la diferencia, aunque
+    // un motor antiguo todavía la envíe, para que el conteo siga siendo a ciegas.
     return {
       ok: false,
       status: 409,
       isRecount: true,
       recount: true,
-      message: res.data?.message || res.error || 'Hay una diferencia en el cierre. Vuelve a contar antes de seguir.',
-      error: res.data?.message || res.error || 'Hay una diferencia en el cierre. Vuelve a contar antes de seguir.',
+      message: res.data?.message || res.error || RECOUNT_MESSAGE,
+      error: res.data?.message || res.error || RECOUNT_MESSAGE,
       medio: res.data?.medio,
-      diferencia: res.data?.diferencia,
       data: res.data
     };
   }

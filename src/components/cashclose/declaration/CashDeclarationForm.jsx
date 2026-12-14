@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, AlertCircle, RefreshCw } from 'lucide-react';
-import { formatUsd } from '../../../services/money';
-import { submitDeclaration } from '../../../services/cashCloseClient';
+import { submitDeclaration, RECOUNT_MESSAGE } from '../../../services/cashCloseClient';
 import DeclarationMethodRow from './DeclarationMethodRow';
 import DeclarationCauseFields from './DeclarationCauseFields';
 
@@ -16,13 +15,19 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   const efectivoItem = mediosList.find((m) => m.medio === 'efectivo');
   const nonCashMedios = mediosList.filter((m) => m.medio !== 'efectivo');
 
-  const [efectivoContado, setEfectivoContado] = useState(
-    efectivoItem?.declarado !== null && efectivoItem?.declarado !== undefined ? String(efectivoItem.declarado) : ''
-  );
+  // Brief 70p: en un borrador el campo arranca vacío. Si todavía no declaró el jefe,
+  // lo que llega en "declarado" es el conteo del cajero de RunFood, no lo contado aquí.
+  const yaDeclaroElJefe = declaration?.declared_by !== null && declaration?.declared_by !== undefined;
+  const valorInicial = (item) => {
+    if (!yaDeclaroElJefe || item?.declarado === null || item?.declarado === undefined) return '';
+    return String(item.declarado);
+  };
+
+  const [efectivoContado, setEfectivoContado] = useState(() => valorInicial(efectivoItem));
   const [mediosValues, setMediosValues] = useState(() => {
     const initial = {};
     for (const m of nonCashMedios) {
-      initial[m.medio] = m.declarado !== null && m.declarado !== undefined ? String(m.declarado) : '';
+      initial[m.medio] = valorInicial(m);
     }
     return initial;
   });
@@ -34,19 +39,6 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   const [differenceExplanation, setDifferenceExplanation] = useState(declaration?.difference_explanation || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
-
-  const cashEsperado = efectivoItem?.esperado ?? 0;
-  const cashVal = parseDec(efectivoContado);
-  const cashDiff = cashVal !== null ? cashVal - cashEsperado : 0;
-
-  let totalDiff = cashDiff;
-  const nonCashDiffs = {};
-  for (const m of nonCashMedios) {
-    const val = parseDec(mediosValues[m.medio]);
-    const diff = val !== null ? val - (m.esperado || 0) : 0;
-    nonCashDiffs[m.medio] = diff;
-    totalDiff += diff;
-  }
 
   const validateSubmission = () => {
     if (parseDec(efectivoContado) === null) return 'Ingresa el monto de efectivo contado.';
@@ -85,7 +77,7 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
     }
     if (res.isRecount || res.recount) {
       setRecountMode(true);
-      setRecountMessage(res.message || 'Hay una diferencia en el cierre. Vuelve a contar antes de seguir.');
+      setRecountMessage(res.message || RECOUNT_MESSAGE);
       return;
     }
     if (res.status === 422 && recountMode) {
@@ -107,12 +99,15 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
         </div>
       )}
 
+      <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
+        Escribe lo que contaste. Ualdo lo compara con RunFood cuando envías. Si de un medio no hubo
+        cobros, escribe 0.
+      </p>
+
       <DeclarationMethodRow
         medio="efectivo"
         etiqueta="Efectivo contado"
-        esperado={cashEsperado}
         value={efectivoContado}
-        diff={cashDiff}
         onChange={(_, val) => setEfectivoContado(val)}
       />
 
@@ -121,19 +116,10 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
           key={m.medio}
           medio={m.medio}
           etiqueta={m.etiqueta || m.medio}
-          esperado={m.esperado}
           value={mediosValues[m.medio] || ''}
-          diff={nonCashDiffs[m.medio] || 0}
           onChange={(k, val) => setMediosValues((prev) => ({ ...prev, [k]: val }))}
         />
       ))}
-
-      <div className="glass-card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-soft)' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600 }}>Diferencia total calculada</span>
-        <strong style={{ fontSize: '14px', color: Math.abs(totalDiff) > 0.009 ? 'var(--warning)' : 'var(--success)' }}>
-          {formatUsd(totalDiff)}
-        </strong>
-      </div>
 
       {showCauseSelector && (
         <DeclarationCauseFields
