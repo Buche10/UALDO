@@ -1,35 +1,43 @@
 import React, { useState } from 'react';
-import { CheckCircle2, History, PackagePlus } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Gauge, History } from 'lucide-react';
 import { useKitchenMeatBoard } from '../../hooks/useKitchenMeatBoard';
+import { useKitchenMeatSheet } from '../../hooks/useKitchenMeatSheet';
 import { ABILITIES, can } from '../../services/permissions';
 import { errorAlert, successAlert, pillButton, secondaryButton, mutedText } from './kitchenMeatStyles';
 import KitchenMeatHeader from './KitchenMeatHeader';
 import KitchenMeatNotices from './KitchenMeatNotices';
 import KitchenMeatTable from './KitchenMeatTable';
 import KitchenMeatHistory from './KitchenMeatHistory';
-import KitchenMeatWithdrawDialog from './KitchenMeatWithdrawDialog';
+import KitchenMeatSheet from './sheet/KitchenMeatSheet';
+import { LEAVE_TAB_MESSAGE } from './sheet/kitchenSheetHelpers';
 
 const TABS = [
-  ['tabla', 'Tabla'],
-  ['historial', 'Historial'],
+  ['planilla', 'Planilla', ClipboardList],
+  ['control', 'Control', Gauge],
+  ['historial', 'Historial', History],
 ];
 
-/** Pestaña Carnes: tabla del día, retiro de bodega en un paso e historial (Brief 67p). */
+/**
+ * Pestaña Carnes (Brief 71p).
+ * La cocina ve solo la Planilla del día y trabaja a ciegas. Dueña y administración
+ * conservan Control e Historial, que son las cifras que calcula Ualdo.
+ */
 export default function KitchenMeatView({ user, initialDate = null }) {
-  const allowed = can(user, ABILITIES.MEAT_KITCHEN_VIEW);
-  const board = useKitchenMeatBoard({ initialDate, enabled: allowed });
-  const [tab, setTab] = useState('tabla');
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const canFill = can(user, ABILITIES.MEAT_SHEET_FILL);
+  const canExpect = can(user, ABILITIES.MEAT_KITCHEN_EXPECTED);
+  const allowed = canFill || canExpect;
+  const fromNotice = typeof initialDate === 'string' && initialDate !== '';
+  const [tab, setTab] = useState(() => initialTab(canFill, canExpect, fromNotice));
   const [notice, setNotice] = useState(null);
+  const [sheetPending, setSheetPending] = useState(false);
 
-  const canWithdraw = can(user, ABILITIES.MEAT_KITCHEN_WITHDRAW);
-  const cortes = board.data?.cortes ?? [];
-
-  const handleWithdrawn = (message) => {
-    setDialogOpen(false);
-    setNotice(message);
-    board.reload(board.date);
-  };
+  // Cada vista pide lo suyo solo cuando está abierta: la cocina nunca llama a la
+  // tabla ni al historial, porque no los ve.
+  const sheet = useKitchenMeatSheet({ enabled: allowed && canFill && tab === 'planilla' });
+  const board = useKitchenMeatBoard({
+    initialDate,
+    enabled: allowed && canExpect && tab !== 'planilla',
+  });
 
   if (!allowed) {
     return (
@@ -39,78 +47,80 @@ export default function KitchenMeatView({ user, initialDate = null }) {
     );
   }
 
+  const visibleTabs = TABS.filter(([id]) => (id === 'planilla' ? canFill : canExpect));
+  const cortes = board.data?.cortes ?? [];
+
+  // Salir de la planilla descarta la existencia escrita: se pide confirmación.
+  const handleTabChange = (next) => {
+    if (next !== tab && tab === 'planilla' && sheetPending && !window.confirm(LEAVE_TAB_MESSAGE)) return;
+    setTab(next);
+  };
+
   return (
     <section aria-label="Carnes de cocina" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <KitchenMeatHeader
-        date={board.date}
-        today={board.today}
-        loading={board.loading}
-        onDateChange={board.setDate}
-        onRefresh={() => board.reload(board.date)}
-      />
-
-      <KitchenMeatNotices data={board.data} />
-
-      {notice && (
-        <div role="status" style={{ ...successAlert, display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--success)' }} />
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {board.error && (
-        <div role="alert" style={{ ...errorAlert, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-          <span>{board.error}</span>
-          <button type="button" onClick={() => board.reload(board.date)} style={{ ...secondaryButton, minHeight: 44 }}>
-            Reintentar
-          </button>
-        </div>
-      )}
-
-      {canWithdraw && (
-        <button
-          type="button"
-          onClick={() => setDialogOpen(true)}
-          disabled={!board.loading && !board.error && cortes.length === 0}
-          style={pillButton}
-        >
-          <PackagePlus size={18} aria-hidden="true" />
-          Sacar de bodega
-        </button>
-      )}
-
       <div role="tablist" aria-label="Vistas de carnes" style={{ display: 'flex', gap: '8px' }}>
-        {TABS.map(([id, label]) => (
+        {visibleTabs.map(([id, label, TabIcon]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => handleTabChange(id)}
             style={tab === id ? pillButton : secondaryButton}
           >
-            {id === 'historial' && <History size={16} aria-hidden="true" />}
+            <TabIcon size={16} aria-hidden="true" />
             {label}
           </button>
         ))}
       </div>
 
-      {tab === 'tabla' && (
+      {notice && (
+        <div role="status" aria-live="polite" style={{ ...successAlert, display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--success)' }} />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {tab === 'planilla' && canFill && (
+        <KitchenMeatSheet model={sheet} user={user} onNotice={setNotice} onPendingChange={setSheetPending} />
+      )}
+
+      {tab === 'control' && canExpect && (
         <>
+          <KitchenMeatHeader
+            date={board.date}
+            today={board.today}
+            loading={board.loading}
+            onDateChange={board.setDate}
+            onRefresh={() => board.reload(board.date)}
+          />
+          <KitchenMeatNotices data={board.data} />
+          {board.error && <RetryError message={board.error} onRetry={() => board.reload(board.date)} />}
           {board.loading && <p style={mutedText}>Cargando las carnes de cocina...</p>}
           {!board.loading && !board.error && board.data && <KitchenMeatTable cuts={cortes} />}
         </>
       )}
 
-      {tab === 'historial' && <KitchenMeatHistory date={board.date} cuts={cortes} />}
-
-      {dialogOpen && (
-        <KitchenMeatWithdrawDialog
-          cuts={cortes}
-          onClose={() => setDialogOpen(false)}
-          onSuccess={handleWithdrawn}
-        />
-      )}
+      {tab === 'historial' && canExpect && <KitchenMeatHistory date={board.date} cuts={cortes} />}
     </section>
+  );
+}
+
+/** Pestaña inicial: la que abre un aviso, o la planilla. */
+function initialTab(canFill, canExpect, fromNotice) {
+  if (fromNotice && canExpect) return 'control';
+  if (canFill) return 'planilla';
+  return canExpect ? 'control' : 'planilla';
+}
+
+/** Error del motor con su botón de reintentar. */
+function RetryError({ message, onRetry }) {
+  return (
+    <div role="alert" style={{ ...errorAlert, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+      <span>{message}</span>
+      <button type="button" onClick={onRetry} style={{ ...secondaryButton, minHeight: 44 }}>
+        Reintentar
+      </button>
+    </div>
   );
 }

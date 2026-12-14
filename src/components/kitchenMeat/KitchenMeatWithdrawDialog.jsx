@@ -14,8 +14,11 @@ const FALLBACK_ERROR = 'No se pudo registrar el retiro. Vuelve a intentarlo.';
  * Sacar carne de bodega en un solo paso, sin confirmación (Brief 67p).
  * El client_uuid se genera una sola vez por diálogo abierto: un doble toque o
  * un reintento con lo mismo no duplica el retiro.
+ *
+ * `showStock` es false en la planilla del Brief 71p: la cocina no ve el saldo de
+ * bodega ni se limita por él, y si no alcanza responde el motor por línea.
  */
-export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) {
+export default function KitchenMeatWithdrawDialog({ cuts, showStock = true, onClose, onSuccess }) {
   const online = useOnlineStatus();
   const [quantities, setQuantities] = useState({});
   const [note, setNote] = useState('');
@@ -124,6 +127,7 @@ export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) 
               value={quantities[cut.inventory_item_id] ?? ''}
               error={localErrors[cut.inventory_item_id] ?? serverErrors[cut.inventory_item_id]?.[0]}
               disabled={submitting}
+              showStock={showStock}
               onChange={(value) => changeQuantity(cut.inventory_item_id, value)}
             />
           ))}

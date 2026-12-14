@@ -44,6 +44,8 @@ export const ABILITIES = Object.freeze({
   INVENTORY_SHEETS_MANAGE: 'inventory.sheets.manage',
   MEAT_KITCHEN_VIEW: 'meat.kitchen.view',
   MEAT_KITCHEN_WITHDRAW: 'meat.kitchen.withdraw',
+  MEAT_SHEET_FILL: 'meat.sheet.fill',
+  MEAT_KITCHEN_EXPECTED: 'meat.kitchen.expected',
   INVENTORY_INGRESOS_REGISTER: 'inventory.ingresos.register',
   INVENTORY_INGRESOS_APPROVE: 'inventory.ingresos.approve',
 });
