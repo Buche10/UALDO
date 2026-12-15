@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import KitchenMeatWithdrawDialog from '../KitchenMeatWithdrawDialog';
+import KitchenMeatWithdrawDialog, { WITHDRAW_DIALOG_Z_INDEX } from '../KitchenMeatWithdrawDialog';
 import { createKitchenMeatWithdrawal } from '../../../services/kitchenMeatClient';
 
 vi.mock('../../../services/kitchenMeatClient', async () => {
@@ -23,6 +23,19 @@ describe('KitchenMeatWithdrawDialog', () => {
 
   afterEach(() => {
     Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });
+  });
+
+  it('se monta en document.body por encima de la barra inferior (Brief 70p_fix)', () => {
+    const { container } = render(
+      <KitchenMeatWithdrawDialog cuts={cuts} onClose={vi.fn()} onSuccess={vi.fn()} />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement).toBe(document.body);
+    expect(WITHDRAW_DIALOG_Z_INDEX).toBeGreaterThan(100);
+    expect(Number(dialog.style.zIndex)).toBe(WITHDRAW_DIALOG_Z_INDEX);
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeInTheDocument();
   });
 
   it('tiene Registrar deshabilitado sin cantidades y lo habilita al escribir', () => {

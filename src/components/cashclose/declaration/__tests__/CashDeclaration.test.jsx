@@ -74,6 +74,45 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
   });
 
+  describe('Caja que todavía no llega de RunFood (Brief 70p_fix)', () => {
+    const asHead = () => vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
+      id: 15,
+      capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
+    });
+
+    it('muestra el aviso de RunFood en lugar del error y mantiene Hoy y Ayer', async () => {
+      asHead();
+      vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({ ok: false, status: 404, notReady: true });
+
+      render(<CashDeclarationView />);
+
+      expect(await screen.findByText('La caja de este día todavía no llega de RunFood')).toBeInTheDocument();
+      expect(screen.getByText(/Primero cierra la caja en RunFood/)).toBeInTheDocument();
+      expect(screen.getByText('Esperando a RunFood')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText('Enviar cierre')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Hoy' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ayer' })).toBeInTheDocument();
+    });
+
+    it('Revisar de nuevo vuelve a consultar y muestra el formulario cuando llega', async () => {
+      asHead();
+      const getSpy = vi.spyOn(cashCloseClient, 'getDeclaration')
+        .mockResolvedValueOnce({ ok: false, status: 404, notReady: true })
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: mockBorradorDeclaration } });
+
+      render(<CashDeclarationView />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Revisar de nuevo' }));
+
+      await waitFor(() => {
+        expect(getSpy).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('Por declarar')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('La caja de este día todavía no llega de RunFood')).not.toBeInTheDocument();
+    });
+  });
+
   describe('Selector de fecha y vistas cerrada / revisión', () => {
     it('alterna entre Hoy y Ayer consultando getDeclaration', async () => {
       vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({

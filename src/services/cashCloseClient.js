@@ -282,7 +282,15 @@ export async function getDeclaration(fecha) {
     };
   }
 
-  return request(`/restaurant/cash-close/${encodeURIComponent(fecha)}/declaracion`);
+  const res = await request(`/restaurant/cash-close/${encodeURIComponent(fecha)}/declaracion`);
+
+  // 404: el cierre del día todavía no existe porque la caja no llegó de
+  // RunFood. No es un error del jefe: la vista le explica qué hacer.
+  if (!res.ok && res.status === 404) {
+    return { ok: false, status: 404, notReady: true };
+  }
+
+  return res;
 }
 
 /**
