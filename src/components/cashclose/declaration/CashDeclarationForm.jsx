@@ -24,6 +24,10 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   };
 
   const [efectivoContado, setEfectivoContado] = useState(() => valorInicial(efectivoItem));
+  const [propinas, setPropinas] = useState(() => {
+    if (!yaDeclaroElJefe || declaration?.propinas === null || declaration?.propinas === undefined) return '';
+    return String(declaration.propinas);
+  });
   const [mediosValues, setMediosValues] = useState(() => {
     const initial = {};
     for (const m of nonCashMedios) {
@@ -42,6 +46,7 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
 
   const validateSubmission = () => {
     if (parseDec(efectivoContado) === null) return 'Ingresa el monto de efectivo contado.';
+    if (parseDec(propinas) === null) return 'Ingresa el monto de propinas (usa 0 si no hubo).';
     if (showCauseSelector) {
       if (!differenceCause) return 'Selecciona la causa de la diferencia.';
       if (['otro', 'faltante_sin_explicar'].includes(differenceCause) && !differenceExplanation.trim()) {
@@ -59,6 +64,7 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
 
     const payload = {
       efectivo_contado: efectivoContado,
+      propinas,
       medios: nonCashMedios.map((m) => ({ medio: m.medio, monto: mediosValues[m.medio] !== '' ? mediosValues[m.medio] : '0.00' })),
     };
     if (showCauseSelector && differenceCause) {
@@ -111,15 +117,27 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
         onChange={(_, val) => setEfectivoContado(val)}
       />
 
-      {nonCashMedios.map((m) => (
-        <DeclarationMethodRow
-          key={m.medio}
-          medio={m.medio}
-          etiqueta={m.etiqueta || m.medio}
-          value={mediosValues[m.medio] || ''}
-          onChange={(k, val) => setMediosValues((prev) => ({ ...prev, [k]: val }))}
-        />
-      ))}
+      {nonCashMedios.map((m) => {
+        const isDecoracion = m.medio === 'decoracion';
+        return (
+          <DeclarationMethodRow
+            key={m.medio}
+            medio={m.medio}
+            etiqueta={isDecoracion ? 'Decoración' : (m.etiqueta || m.medio)}
+            help={isDecoracion ? 'Lo cobrado por decoración (efectivo, tarjeta y transferencia)' : ''}
+            value={mediosValues[m.medio] || ''}
+            onChange={(k, val) => setMediosValues((prev) => ({ ...prev, [k]: val }))}
+          />
+        );
+      })}
+
+      <DeclarationMethodRow
+        medio="propinas"
+        etiqueta="Propinas"
+        help="El total de propinas del día, en efectivo y en vouchers"
+        value={propinas}
+        onChange={(_, val) => setPropinas(val)}
+      />
 
       {showCauseSelector && (
         <DeclarationCauseFields

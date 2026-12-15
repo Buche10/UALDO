@@ -15,6 +15,9 @@ import {
   reevaluateClose,
   getDeclaration,
   submitDeclaration,
+  normalizeOutflows,
+  createCashOutflow,
+  voidCashOutflow,
   getCashCloseSettings,
   updateCashCloseSettings,
 } from '../cashCloseClient';
@@ -313,6 +316,7 @@ describe('cashCloseClient', () => {
       const requestSpy = vi.spyOn(apiClient, 'request');
       const res = await submitDeclaration('hoy', {
         efectivo_contado: '100.00',
+        propinas: '0',
         medios: [{ medio: 'credito', monto: 'abc' }],
       });
       expect(res.ok).toBe(false);
@@ -325,6 +329,7 @@ describe('cashCloseClient', () => {
       const requestSpy = vi.spyOn(apiClient, 'request');
       const res = await submitDeclaration('hoy', {
         efectivo_contado: '100.00',
+        propinas: '0',
         difference_cause: 'causa_inventada',
       });
       expect(res.ok).toBe(false);
@@ -337,6 +342,7 @@ describe('cashCloseClient', () => {
       const requestSpy = vi.spyOn(apiClient, 'request');
       const res = await submitDeclaration('hoy', {
         efectivo_contado: '100.00',
+        propinas: '0',
         difference_explanation: '<script>alert(1)</script>',
       });
       expect(res.ok).toBe(false);
@@ -354,6 +360,7 @@ describe('cashCloseClient', () => {
 
       const res = await submitDeclaration('hoy', {
         efectivo_contado: '150,50',
+        propinas: '12,00',
         medios: [{ medio: 'credito', monto: '486,37' }],
         difference_cause: 'error_de_conteo',
         difference_explanation: 'Se conto mal el billete de 20.',
@@ -364,6 +371,7 @@ describe('cashCloseClient', () => {
         method: 'PUT',
         body: {
           efectivo_contado: '150.50',
+          propinas: '12.00',
           medios: [{ medio: 'credito', monto: '486.37' }],
           difference_cause: 'error_de_conteo',
           difference_explanation: 'Se conto mal el billete de 20.',
@@ -383,7 +391,7 @@ describe('cashCloseClient', () => {
         },
       });
 
-      const res = await submitDeclaration('hoy', { efectivo_contado: '140.00' });
+      const res = await submitDeclaration('hoy', { efectivo_contado: '140.00', propinas: '0' });
       expect(res.ok).toBe(false);
       expect(res.status).toBe(409);
       expect(res.isRecount).toBe(true);
@@ -406,7 +414,7 @@ describe('cashCloseClient', () => {
         },
       });
 
-      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00' });
+      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00', propinas: '0' });
       expect(res.isRecount).toBe(true);
       expect(res.diferencia).toBeUndefined();
       expect(res.message).toBe(RECOUNT_MESSAGE);
@@ -419,10 +427,78 @@ describe('cashCloseClient', () => {
         data: { code: 'recount' },
       });
 
-      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00' });
+      const res = await submitDeclaration('hoy', { efectivo_contado: '175.00', propinas: '0' });
       expect(res.message).toBe(RECOUNT_MESSAGE);
       expect(res.error).toBe(RECOUNT_MESSAGE);
       expect(RECOUNT_MESSAGE).not.toMatch(/\d/);
+    });
+
+    it('exige propinas y acepta 0 (Brief 72p)', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: true, status: 200, data: {} });
+
+      const missing = await submitDeclaration('hoy', { efectivo_contado: '100.00' });
+      expect(missing.ok).toBe(false);
+      expect(missing.status).toBe(400);
+      expect(requestSpy).not.toHaveBeenCalled();
+
+      const zeroRes = await submitDeclaration('hoy', { efectivo_contado: '100.00', propinas: '0' });
+      expect(zeroRes.ok).toBe(true);
+      expect(requestSpy).toHaveBeenCalledWith('/restaurant/cash-close/hoy/declaracion', {
+        method: 'PUT',
+        body: { efectivo_contado: '100.00', propinas: '0' },
+      });
+    });
+  });
+
+  describe('Salidas de caja (Brief 72p)', () => {
+    it('normaliza la lista de salidas', () => {
+      const out = normalizeOutflows([
+        { id: 1, tipo: 'pago_efectivo', etiqueta: 'pago en efectivo', a_quien: 'Hielo', monto: '40.00', nota: null, registrado_por: 'Carlos', hora: '21:10', es_mio: 1 },
+      ]);
+      expect(out).toEqual([
+        { id: 1, tipo: 'pago_efectivo', etiqueta: 'pago en efectivo', a_quien: 'Hielo', monto: 40, nota: '', registrado_por: 'Carlos', hora: '21:10', es_mio: true },
+      ]);
+    });
+
+    it('createCashOutflow valida y envía POST /restaurant/cash-movements con client_uuid', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: true, status: 201, data: {} });
+
+      const bad = await createCashOutflow({ business_date: '2026-12-14', kind: 'pago_efectivo', counterparty: '', amount: '10' });
+      expect(bad.ok).toBe(false);
+      expect(bad.fieldErrors?.counterparty).toBeTruthy();
+      expect(requestSpy).not.toHaveBeenCalled();
+
+      const ok = await createCashOutflow(
+        { business_date: '2026-12-14', kind: 'pago_efectivo', counterparty: 'Hielo', amount: '40.00', note: 'Bolsas' },
+        '11111111-1111-4111-8111-111111111111'
+      );
+      expect(ok.ok).toBe(true);
+      expect(requestSpy).toHaveBeenCalledWith('/restaurant/cash-movements', {
+        method: 'POST',
+        body: {
+          business_date: '2026-12-14',
+          kind: 'pago_efectivo',
+          counterparty: 'Hielo',
+          amount: '40.00',
+          note: 'Bolsas',
+          client_uuid: '11111111-1111-4111-8111-111111111111',
+        },
+      });
+    });
+
+    it('voidCashOutflow valida y envía POST /restaurant/cash-movements/{id}/anular', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: true, status: 200, data: {} });
+
+      const bad = await voidCashOutflow(5, '');
+      expect(bad.ok).toBe(false);
+      expect(requestSpy).not.toHaveBeenCalled();
+
+      const ok = await voidCashOutflow(5, 'Monto equivocado');
+      expect(ok.ok).toBe(true);
+      expect(requestSpy).toHaveBeenCalledWith('/restaurant/cash-movements/5/anular', {
+        method: 'POST',
+        body: { motivo: 'Monto equivocado' },
+      });
     });
   });
 

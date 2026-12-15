@@ -318,8 +318,18 @@ export async function submitDeclaration(fecha, data = {}) {
     };
   }
 
+  const normalizedPropinas = normalizeAmount(data?.propinas);
+  if (normalizedPropinas === null) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'El monto de propinas es obligatorio y debe ser válido.'
+    };
+  }
+
   const payload = {
-    efectivo_contado: normalizedCash
+    efectivo_contado: normalizedCash,
+    propinas: normalizedPropinas
   };
 
   if (Array.isArray(data?.medios)) {
@@ -459,5 +469,135 @@ export async function updateCashCloseSettings(data = {}) {
   return request('/restaurant/cash-close/settings', {
     method: 'PUT',
     body: payload
+  });
+}
+
+export const OUTFLOW_KINDS = Object.freeze([
+  { value: 'pago_efectivo', label: 'Gasto en efectivo', requiresCounterparty: true },
+  { value: 'caja_chica', label: 'Reposición de caja chica', requiresCounterparty: false },
+  { value: 'gasto_caja_chica', label: 'Gasto de caja chica', requiresCounterparty: true },
+  { value: 'a_justificar', label: 'A justificar en compras', requiresCounterparty: false },
+  { value: 'adelanto_personal', label: 'Adelanto de personal', requiresCounterparty: true },
+  { value: 'deposito', label: 'Depósito', requiresCounterparty: false }
+]);
+
+export const REQUIRED_OUTFLOW_COUNTERPARTY_KINDS = new Set(
+  OUTFLOW_KINDS.filter((k) => k.requiresCounterparty).map((k) => k.value)
+);
+
+/**
+ * Normaliza una salida de caja recibida en la declaración del jefe (Brief 72p).
+ */
+export function normalizeOutflow(item) {
+  if (!item || typeof item !== 'object') return null;
+  const montoNum = Number(item.monto);
+  return {
+    id: item.id,
+    tipo: typeof item.tipo === 'string' ? item.tipo : '',
+    etiqueta: typeof item.etiqueta === 'string' && item.etiqueta ? item.etiqueta : (item.tipo || ''),
+    a_quien: typeof item.a_quien === 'string' ? item.a_quien : '',
+    monto: Number.isFinite(montoNum) ? montoNum : 0,
+    nota: typeof item.nota === 'string' ? item.nota : '',
+    registrado_por: typeof item.registrado_por === 'string' ? item.registrado_por : '',
+    hora: typeof item.hora === 'string' ? item.hora : '',
+    es_mio: Boolean(item.es_mio)
+  };
+}
+
+/**
+ * Normaliza la lista de salidas de caja.
+ */
+export function normalizeOutflows(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(normalizeOutflow).filter(Boolean);
+}
+
+/**
+ * Registra una salida de caja desde el cierre del jefe (Brief 72p).
+ */
+export async function createCashOutflow(payload = {}, clientUuid = '') {
+  const { business_date, kind, counterparty = '', amount, note = '' } = payload;
+
+  if (!isValidDate(business_date)) {
+    return { ok: false, status: 400, error: 'Fecha inválida para la salida de caja.' };
+  }
+
+  const validKinds = new Set(OUTFLOW_KINDS.map((k) => k.value));
+  if (!validKinds.has(kind)) {
+    return { ok: false, status: 400, error: 'Tipo de salida inválido.' };
+  }
+
+  const trimmedCounterparty = typeof counterparty === 'string' ? counterparty.trim() : '';
+  if (REQUIRED_OUTFLOW_COUNTERPARTY_KINDS.has(kind) && !trimmedCounterparty) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Indica a quién corresponde esta salida.',
+      fieldErrors: { counterparty: 'Este campo es obligatorio para este tipo de salida.' }
+    };
+  }
+
+  if (trimmedCounterparty.length > 120) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'El campo "A quién" no debe superar 120 caracteres.',
+      fieldErrors: { counterparty: 'Máximo 120 caracteres.' }
+    };
+  }
+
+  const normAmount = normalizeAmount(amount, true);
+  if (!normAmount) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'El monto debe ser mayor que 0 y tener máximo 2 decimales.',
+      fieldErrors: { amount: 'Ingresa un monto mayor que 0 (máximo 2 decimales).' }
+    };
+  }
+
+  const trimmedNote = typeof note === 'string' ? note.trim() : '';
+  if (trimmedNote.length > 200) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'La nota no debe superar 200 caracteres.',
+      fieldErrors: { note: 'Máximo 200 caracteres.' }
+    };
+  }
+
+  const body = {
+    business_date,
+    kind,
+    counterparty: trimmedCounterparty,
+    amount: normAmount,
+    note: trimmedNote
+  };
+
+  const uuid = clientUuid || payload.client_uuid;
+  if (uuid) {
+    body.client_uuid = uuid;
+  }
+
+  return request('/restaurant/cash-movements', { method: 'POST', body });
+}
+
+/**
+ * Anula una salida de caja registrada por el jefe (Brief 72p).
+ */
+export async function voidCashOutflow(id, motivo) {
+  const parsedId = Number(id);
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    return { ok: false, status: 400, error: 'ID de salida inválido.' };
+  }
+
+  const cleanMotivo = typeof motivo === 'string' ? motivo.trim() : '';
+  if (!cleanMotivo || cleanMotivo.length > 200) {
+    return { ok: false, status: 400, error: 'El motivo de anulación es obligatorio (hasta 200 caracteres).' };
+  }
+
+  return request(`/restaurant/cash-movements/${parsedId}/anular`, {
+    method: 'POST',
+    body: { motivo: cleanMotivo }
   });
 }

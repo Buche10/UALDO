@@ -3,9 +3,10 @@ import { ArrowLeft, ShieldAlert, CheckCircle2, AlertTriangle, Calendar, User } f
 import { getUser } from '../../../services/auth';
 import { can, ABILITIES } from '../../../services/permissions';
 import { formatUsd } from '../../../services/money';
-import { getDeclaration, DIFFERENCE_CAUSE_LABELS } from '../../../services/cashCloseClient';
+import { getDeclaration, normalizeOutflows, DIFFERENCE_CAUSE_LABELS } from '../../../services/cashCloseClient';
 import CashDeclarationForm from './CashDeclarationForm';
 import CashCloseNotReady from './CashCloseNotReady';
+import CashOutflowsSection from './CashOutflowsSection';
 
 const getStatusBadge = (estado) => {
   if (estado === 'cerrado') {
@@ -38,8 +39,8 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const [selectedDate, setSelectedDate] = useState(() => (fechaInicial === 'ayer' ? 'ayer' : 'hoy'));
   const [declaration, setDeclaration] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [notReady, setNotReady] = useState(false);
+  const [error, setError] = useState(null);
   const [resultMessage, setResultMessage] = useState(null);
 
   const fetchDeclaration = useCallback(async (fechaToLoad) => {
@@ -99,6 +100,9 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const isClosedOrReview = estado === 'cerrado' || estado === 'revision';
   const declaredBy = typeof declaration?.declared_by === 'object' ? declaration.declared_by?.name : declaration?.declared_by;
   const mediosList = Array.isArray(declaration?.medios) ? declaration.medios : [];
+  const salidasList = normalizeOutflows(declaration?.salidas);
+  const totalSalidas = salidasList.reduce((acc, s) => acc + s.monto, 0);
+  const propinasDeclaradas = declaration?.propinas !== null && declaration?.propinas !== undefined ? declaration.propinas : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -192,6 +196,14 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
                 </div>
               </div>
             ))}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '6px' }}>
+              <span>Propinas declaradas</span>
+              <strong>{formatUsd(propinasDeclaradas)}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingBottom: '2px' }}>
+              <span>Salidas registradas</span>
+              <strong>{formatUsd(totalSalidas)}</strong>
+            </div>
             {estado === 'revision' && declaration?.difference_cause && (
               <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--warning)' }}>
                 <div><strong>Causa: </strong>{DIFFERENCE_CAUSE_LABELS[declaration.difference_cause] || declaration.difference_cause}</div>
@@ -199,9 +211,25 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
               </div>
             )}
           </div>
+          <CashOutflowsSection
+            salidas={salidasList}
+            fecha={declaration?.fecha || selectedDate}
+            isClosed
+            onChanged={() => fetchDeclaration(selectedDate)}
+          />
         </div>
       ) : (
-        <CashDeclarationForm declaration={declaration} fecha={selectedDate} onSuccess={handleSuccess} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <CashDeclarationForm declaration={declaration} fecha={selectedDate} onSuccess={handleSuccess} />
+          {declaration && (
+            <CashOutflowsSection
+              salidas={salidasList}
+              fecha={declaration?.fecha || selectedDate}
+              isClosed={false}
+              onChanged={() => fetchDeclaration(selectedDate)}
+            />
+          )}
+        </div>
       )}
     </div>
   );

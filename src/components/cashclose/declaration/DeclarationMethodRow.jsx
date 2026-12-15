@@ -8,6 +8,7 @@ import React from 'react';
 export default function DeclarationMethodRow({
   medio,
   etiqueta,
+  help = '',
   value,
   onChange,
 }) {
@@ -23,12 +24,19 @@ export default function DeclarationMethodRow({
         gap: '8px',
       }}
     >
-      <label
-        htmlFor={`medio_${medio}`}
-        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}
-      >
-        {etiqueta || medio}
-      </label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: '1 1 160px' }}>
+        <label
+          htmlFor={`medio_${medio}`}
+          style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}
+        >
+          {etiqueta || medio}
+        </label>
+        {help && (
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+            {help}
+          </span>
+        )}
+      </div>
       <input
         id={`medio_${medio}`}
         type="text"

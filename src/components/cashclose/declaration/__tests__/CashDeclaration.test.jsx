@@ -26,6 +26,10 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     head_declaration: true,
     recount_count: 0,
     declared_by: 'Carlos',
+    propinas: 15.0,
+    salidas: [
+      { id: 1, tipo: 'pago_efectivo', etiqueta: 'pago en efectivo', a_quien: 'Hielo', monto: 40.0, nota: '', registrado_por: 'Carlos', hora: '21:10', es_mio: true },
+    ],
     medios: [
       { medio: 'efectivo', etiqueta: 'Efectivo', esperado: 185.0, declarado: 185.0, diferencia: 0 },
       { medio: 'credito', etiqueta: 'Tarjeta de crédito', esperado: 486.37, declarado: 486.37, diferencia: 0 },
@@ -190,6 +194,10 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(container.textContent).toContain('Decl: USD 185,00');
       expect(container.textContent).toContain('Esp: USD 486,37');
       expect(container.textContent).toContain('Decl: USD 486,37');
+      expect(container.textContent).toContain('Propinas declaradas');
+      expect(container.textContent).toContain('USD 15,00');
+      expect(container.textContent).toContain('Salidas registradas');
+      expect(container.textContent).toContain('USD 40,00');
     });
 
     it('omite Esp en el medio cuyo esperado llega en null', async () => {
@@ -282,16 +290,17 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       a_ciegas: true,
       recount_count: 0,
       declared_by: null,
+      propinas: null,
       total_vendido: null,
       medios: [
         { medio: 'efectivo', etiqueta: 'efectivo', esperado: null, declarado: null, diferencia: null },
         { medio: 'tarjetas', etiqueta: 'tarjetas', esperado: null, declarado: null, diferencia: null },
         { medio: 'transferencias', etiqueta: 'transferencias', esperado: null, declarado: null, diferencia: null },
-        { medio: 'pedidos_ya', etiqueta: 'Pedidos Ya', esperado: null, declarado: null, diferencia: null },
+        { medio: 'decoracion', etiqueta: 'decoración', esperado: null, declarado: null, diferencia: null },
       ],
     };
 
-    it('muestra los cuatro grupos y la línea de ayuda, sin ningún monto', () => {
+    it('muestra los cinco apartados sin Pedidos Ya y la línea de ayuda, sin ningún monto', () => {
       const { container } = render(
         <CashDeclarationForm
           declaration={mockCiegasDeclaration}
@@ -303,12 +312,14 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(screen.getByLabelText(/Efectivo contado/i)).toBeInTheDocument();
       expect(screen.getByLabelText('tarjetas')).toBeInTheDocument();
       expect(screen.getByLabelText('transferencias')).toBeInTheDocument();
-      expect(screen.getByLabelText('Pedidos Ya')).toBeInTheDocument();
+      expect(screen.getByLabelText('Decoración')).toBeInTheDocument();
+      expect(screen.getByLabelText('Propinas')).toBeInTheDocument();
+      expect(screen.queryByText(/Pedidos Ya/i)).not.toBeInTheDocument();
       expect(screen.getByText(/^Escribe lo que contaste\./)).toBeInTheDocument();
       expect(container.textContent).not.toMatch(/USD/);
     });
 
-    it('envía los cuatro grupos y completa con 0 los que se dejan vacíos', async () => {
+    it('envía los grupos más propinas y completa con 0 los medios que se dejan vacíos', async () => {
       const submitSpy = vi.spyOn(cashCloseClient, 'submitDeclaration').mockResolvedValue({
         ok: true,
         status: 200,
@@ -325,15 +336,17 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '200.00' } });
       fireEvent.change(screen.getByLabelText('tarjetas'), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '18.50' } });
       fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
 
       await waitFor(() => {
         expect(submitSpy).toHaveBeenCalledWith('hoy', {
           efectivo_contado: '200.00',
+          propinas: '18.50',
           medios: [
             { medio: 'tarjetas', monto: '486.37' },
             { medio: 'transferencias', monto: '0.00' },
-            { medio: 'pedidos_ya', monto: '0.00' },
+            { medio: 'decoracion', monto: '0.00' },
           ],
         });
       });
@@ -359,12 +372,14 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '185.00' } });
       fireEvent.change(screen.getByLabelText(/Tarjeta de crédito/i), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '0' } });
 
       fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
 
       await waitFor(() => {
         expect(submitSpy).toHaveBeenCalledWith('hoy', {
           efectivo_contado: '185.00',
+          propinas: '0',
           medios: [{ medio: 'credito', monto: '486.37' }],
         });
         expect(onSuccess).toHaveBeenCalledWith('Cierre enviado. Cuadró.');
@@ -390,6 +405,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       );
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '175.00' } });
+      fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '0' } });
       fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
 
       await waitFor(() => {
@@ -431,6 +447,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(screen.getByText('El cierre quedará en revisión de administración')).toBeInTheDocument();
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '175.00' } });
+      fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '0' } });
       const selectCause = screen.getByLabelText(/Causa de la diferencia/i);
       const explanationInput = screen.getByLabelText(/Explicación/i);
 
@@ -446,6 +463,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       await waitFor(() => {
         expect(submitSpy).toHaveBeenCalledWith('hoy', {
           efectivo_contado: '175.00',
+          propinas: '0',
           medios: [{ medio: 'credito', monto: '0.00' }],
           difference_cause: 'otro',
           difference_explanation: 'Cliente salió sin pagar la cuenta 14.',
