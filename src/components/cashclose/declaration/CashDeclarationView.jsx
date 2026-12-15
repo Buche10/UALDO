@@ -5,6 +5,7 @@ import { can, ABILITIES } from '../../../services/permissions';
 import { formatUsd } from '../../../services/money';
 import { getDeclaration, DIFFERENCE_CAUSE_LABELS } from '../../../services/cashCloseClient';
 import CashDeclarationForm from './CashDeclarationForm';
+import CashCloseNotReady from './CashCloseNotReady';
 
 const getStatusBadge = (estado) => {
   if (estado === 'cerrado') {
@@ -17,6 +18,12 @@ const getStatusBadge = (estado) => {
     return {
       label: 'En revisión',
       style: { background: 'var(--warning-soft)', color: 'var(--warning)', border: '1px solid var(--border-warning)' },
+    };
+  }
+  if (estado === 'esperando_runfood') {
+    return {
+      label: 'Esperando a RunFood',
+      style: { background: 'var(--surface-soft)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)' },
     };
   }
   return {
@@ -32,18 +39,23 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const [declaration, setDeclaration] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [notReady, setNotReady] = useState(false);
   const [resultMessage, setResultMessage] = useState(null);
 
   const fetchDeclaration = useCallback(async (fechaToLoad) => {
     if (!canRegister) return;
     setLoading(true);
     setError(null);
+    setNotReady(false);
 
     const res = await getDeclaration(fechaToLoad);
     setLoading(false);
 
     if (res.ok) {
       setDeclaration(res.data?.data || res.data);
+    } else if (res.notReady) {
+      setDeclaration(null);
+      setNotReady(true);
     } else {
       setError(res.error || 'No se pudo cargar la información del cierre.');
     }
@@ -83,7 +95,7 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   }
 
   const estado = declaration?.estado || 'borrador';
-  const badge = getStatusBadge(estado);
+  const badge = notReady ? getStatusBadge('esperando_runfood') : getStatusBadge(estado);
   const isClosedOrReview = estado === 'cerrado' || estado === 'revision';
   const declaredBy = typeof declaration?.declared_by === 'object' ? declaration.declared_by?.name : declaration?.declared_by;
   const mediosList = Array.isArray(declaration?.medios) ? declaration.medios : [];
@@ -159,7 +171,9 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
         </div>
       )}
 
-      {loading ? (
+      {notReady && !loading ? (
+        <CashCloseNotReady onRetry={() => fetchDeclaration(selectedDate)} />
+      ) : loading ? (
         <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
           Cargando cierre de caja...
         </div>

@@ -273,6 +273,21 @@ describe('cashCloseClient', () => {
       expect(res.ok).toBe(true);
       expect(requestSpy).toHaveBeenCalledWith('/restaurant/cash-close/hoy/declaracion');
     });
+
+    it('marca notReady cuando el cierre del día todavía no existe (404)', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: false, status: 404, error: 'Not Found' });
+
+      const res = await getDeclaration('hoy');
+      expect(res).toEqual({ ok: false, status: 404, notReady: true });
+    });
+
+    it('no marca notReady en otros errores del motor', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: false, status: 500, error: 'Error del servidor' });
+
+      const res = await getDeclaration('hoy');
+      expect(res.notReady).toBeUndefined();
+      expect(res.error).toBe('Error del servidor');
+    });
   });
 
   describe('submitDeclaration (Brief 35p)', () => {

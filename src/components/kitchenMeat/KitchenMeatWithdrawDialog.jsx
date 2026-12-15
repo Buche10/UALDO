@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { createKitchenMeatWithdrawal, normalizeValidationErrors, WITHDRAWAL_NOTE_MAX_LENGTH } from '../../services/kitchenMeatClient';
 import { generateClientUuid } from '../../hooks/useCashMovementSubmit';
@@ -9,6 +10,8 @@ import WithdrawQuantityRow from './WithdrawQuantityRow';
 
 const OFFLINE_MESSAGE = 'Necesitas conexión para registrar el retiro.';
 const FALLBACK_ERROR = 'No se pudo registrar el retiro. Vuelve a intentarlo.';
+// Por encima de la barra inferior (.bottom-nav usa z-index 100).
+export const WITHDRAW_DIALOG_Z_INDEX = 200;
 
 /**
  * Sacar carne de bodega en un solo paso, sin confirmación (Brief 67p).
@@ -66,7 +69,7 @@ export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) 
 
   const canRegister = online && hasQuantity && !submitting;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -74,7 +77,7 @@ export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) 
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 50,
+        zIndex: WITHDRAW_DIALOG_Z_INDEX,
         background: 'var(--overlay)',
         display: 'flex',
         alignItems: 'flex-end',
@@ -87,9 +90,9 @@ export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) 
         style={{
           width: '100%',
           maxWidth: '480px',
-          maxHeight: '90vh',
+          maxHeight: 'calc(100dvh - 32px)',
           overflowY: 'auto',
-          padding: '20px',
+          padding: '20px 20px 0',
           borderRadius: '20px 20px 16px 16px',
           boxShadow: 'var(--shadow-dialog)',
           display: 'flex',
@@ -148,15 +151,27 @@ export default function KitchenMeatWithdrawDialog({ cuts, onClose, onSuccess }) 
         {!online && <p role="alert" style={errorAlert}>{OFFLINE_MESSAGE}</p>}
         {generalError && <p role="alert" style={errorAlert}>{generalError}</p>}
 
-        <button
-          type="button"
-          onClick={handleRegister}
-          disabled={!canRegister}
-          style={{ ...pillButton, ...(!canRegister ? disabledButton : {}) }}
+        <div
+          style={{
+            position: 'sticky',
+            bottom: 0,
+            margin: '0 -20px',
+            padding: '12px 20px calc(var(--safe-bottom, 0px) + 20px)',
+            background: 'var(--bg-card)',
+            borderTop: '1px solid var(--border-glass)',
+          }}
         >
-          {submitting ? 'Registrando...' : 'Registrar'}
-        </button>
+          <button
+            type="button"
+            onClick={handleRegister}
+            disabled={!canRegister}
+            style={{ ...pillButton, width: '100%', ...(!canRegister ? disabledButton : {}) }}
+          >
+            {submitting ? 'Registrando...' : 'Registrar'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
