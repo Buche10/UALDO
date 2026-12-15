@@ -42,11 +42,30 @@ export function resolveBoardDate(value, today) {
   return isValidIsoDate(value) && value <= today ? value : today;
 }
 
+/** Restas días a una fecha AAAA-MM-DD sin depender de la zona horaria local. */
+function shiftIsoDate(value, days) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Fecha de la planilla: solo hoy o ayer, que es lo que acepta el motor.
+ * Cualquier otra cosa cae en hoy.
+ */
+export function resolveSheetDate(value, today) {
+  if (!isValidIsoDate(value) || !isValidIsoDate(today)) return today;
+  return value === today || value === shiftIsoDate(today, 1) ? value : today;
+}
+
 /**
  * Valida lo escrito por el cocinero contra lo que hay en bodega.
+ * Solo limita por saldo cuando el corte trae saldo: la planilla del Brief 71p no
+ * lo muestra, y ahí decide el motor con su mensaje por línea.
  *
  * @param {Object<string, string>} entries  Texto de cada campo por id del corte.
- * @param {Array<Object>} cuts  Cortes de la tabla.
+ * @param {Array<Object>} cuts  Cortes de la tabla o de la planilla.
  * @returns {{ lines: Array<{inventory_item_id: number, quantity: number}>, errors: Object<number, string> }}
  */
 export function validateWithdrawalQuantities(entries, cuts) {
@@ -65,10 +84,10 @@ export function validateWithdrawalQuantities(entries, cuts) {
     }
 
     const quantity = Number(value);
-    const stock = available.get(itemId);
-    const stockValue = stock?.valor ?? 0;
-    if (stockValue === null || quantity > stockValue) {
-      errors[itemId] = `En bodega figuran ${stockValue ?? 0} pedazos.`;
+    const stockValue = stockNumber(available.get(itemId));
+
+    if (stockValue !== null && quantity > stockValue) {
+      errors[itemId] = `En bodega figuran ${stockValue} pedazos.`;
       return;
     }
 
@@ -76,6 +95,12 @@ export function validateWithdrawalQuantities(entries, cuts) {
   });
 
   return { lines, errors };
+}
+
+/** Saldo de bodega como número, o null cuando el motor no lo manda. */
+function stockNumber(stock) {
+  const value = stock?.valor;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 /** "Listo. Sacaste de bodega: 10 Lomo, 6 Picaña." */

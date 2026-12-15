@@ -15,7 +15,7 @@ const STEP_BUTTON = {
 };
 
 /** Un corte con su saldo en bodega y botones grandes para usar con guantes. */
-export default function WithdrawQuantityRow({ cut, value, error, disabled, onChange }) {
+export default function WithdrawQuantityRow({ cut, value, error, disabled, showStock = true, onChange }) {
   const id = `withdraw-qty-${cut.inventory_item_id}`;
   const stock = formatQuantity(cut.en_bodega) || '0';
   const changeBy = (delta) => {
@@ -28,7 +28,9 @@ export default function WithdrawQuantityRow({ cut, value, error, disabled, onCha
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       <label htmlFor={id} style={{ ...labelBase, fontWeight: 600 }}>
         {cut.nombre}
-        <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> - en bodega: {stock} {cut.unidad ?? ''}</span>
+        {showStock && (
+          <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> - en bodega: {stock} {cut.unidad ?? ''}</span>
+        )}
       </label>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <button

@@ -14,6 +14,12 @@ const cuts = [
   { inventory_item_id: 13, nombre: 'Picaña', unidad: 'unidad', en_bodega: { texto: '4.000', valor: 4 } },
 ];
 
+/** Cortes de la planilla: el motor no le entrega saldo a la cocina (Brief 71p). */
+const blindCuts = [
+  { inventory_item_id: 12, nombre: 'Lomo', unidad: 'unidad' },
+  { inventory_item_id: 13, nombre: 'Picaña', unidad: 'kg' },
+];
+
 const inputFor = (name) => document.getElementById(`withdraw-qty-${name}`);
 
 describe('KitchenMeatWithdrawDialog', () => {
@@ -63,6 +69,46 @@ describe('KitchenMeatWithdrawDialog', () => {
 
     expect(createKitchenMeatWithdrawal).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('a ciegas no muestra el saldo de bodega ni topa la cantidad por saldo', async () => {
+    const onSuccess = vi.fn();
+    createKitchenMeatWithdrawal.mockResolvedValue({ ok: true, status: 200, data: { data: { id: 4 } } });
+    render(
+      <KitchenMeatWithdrawDialog
+        cuts={blindCuts}
+        showStock={false}
+        onClose={vi.fn()}
+        onSuccess={onSuccess}
+      />,
+    );
+
+    expect(screen.queryByText(/en bodega/i)).toBeNull();
+
+    fireEvent.change(inputFor(13), { target: { value: '300' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+
+    await waitFor(() => expect(createKitchenMeatWithdrawal).toHaveBeenCalledTimes(1));
+    expect(createKitchenMeatWithdrawal.mock.calls[0][0].lines).toEqual([{ inventory_item_id: 13, quantity: 300 }]);
+    expect(onSuccess).toHaveBeenCalledWith('Listo. Sacaste de bodega: 300 Picaña.');
+  });
+
+  it('a ciegas el 422 del motor dice cuánto hay en bodega', async () => {
+    createKitchenMeatWithdrawal.mockResolvedValue({
+      ok: false,
+      status: 422,
+      error: 'En bodega figuran 4 pedazos de Picaña.',
+      data: { errors: { 'lines.0.inventory_item_id': ['En bodega figuran 4 pedazos de Picaña.'] } },
+    });
+    render(
+      <KitchenMeatWithdrawDialog cuts={blindCuts} showStock={false} onClose={vi.fn()} onSuccess={vi.fn()} />,
+    );
+
+    fireEvent.change(inputFor(13), { target: { value: '300' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+
+    const error = await screen.findByText('En bodega figuran 4 pedazos de Picaña.');
+    expect(error.id).toBe('withdraw-qty-13-error');
   });
 
   it('envía solo las líneas con cantidad y recarga la tabla al terminar bien', async () => {
