@@ -27,6 +27,7 @@ const kitchenStaff = {
       ABILITIES.CASH_REGISTER,
       ABILITIES.ASSETS_COUNT_KITCHEN,
       ABILITIES.MEAT_KITCHEN_VIEW,
+      ABILITIES.MEAT_SHEET_FILL,
     ],
   },
 };
@@ -37,11 +38,11 @@ const loungeStaff = {
   capabilities: { role: 'lounge_staff', abilities: [ABILITIES.INVENTORY_COUNT_LOUNGE, ABILITIES.CASH_REGISTER] },
 };
 
-const loungeHead = {
+const adminUser = {
   id: 33,
-  name: 'Lore Jefa',
+  name: 'Lore Admin',
   capabilities: {
-    role: 'lounge_head',
+    role: 'admin',
     abilities: [ABILITIES.INVENTORY_COUNT_LOUNGE, ABILITIES.CASH_REGISTER, ABILITIES.SUPPLY_DECIDE],
   },
 };
@@ -117,7 +118,8 @@ describe('App con personal de base (Brief 69p)', () => {
   });
 
   it('quien estaba en Más y pasa a ser personal de base vuelve a Ualdo y no ve Más', async () => {
-    mockAuthenticated(loungeHead);
+    mockAuthenticated(adminUser);
+    localStorage.setItem('ualdo_user', JSON.stringify(adminUser));
     mockRequests();
 
     render(<App />);
@@ -161,8 +163,9 @@ describe('App con personal de base (Brief 69p)', () => {
     expect(screen.getByRole('button', { name: 'Ualdo' }).className).toContain('active');
   });
 
-  it('el mismo aviso abre su pantalla dentro de Más para un jefe', async () => {
-    mockAuthenticated(loungeHead);
+  it('el mismo aviso abre su pantalla dentro de Más para administración', async () => {
+    mockAuthenticated(adminUser);
+    localStorage.setItem('ualdo_user', JSON.stringify(adminUser));
     mockRequests(pedidosNotification('55555555-5555-5555-5555-555555555555'));
 
     render(<App />);

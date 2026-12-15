@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, ClipboardList, Gauge, History } from 'lucide-react';
 import { useKitchenMeatBoard } from '../../hooks/useKitchenMeatBoard';
 import { useKitchenMeatSheet } from '../../hooks/useKitchenMeatSheet';
-import { ABILITIES, can } from '../../services/permissions';
+import { ABILITIES, can, canSeeMeatControl } from '../../services/permissions';
 import { errorAlert, successAlert, pillButton, secondaryButton, mutedText } from './kitchenMeatStyles';
 import KitchenMeatHeader from './KitchenMeatHeader';
 import KitchenMeatNotices from './KitchenMeatNotices';
@@ -24,7 +24,7 @@ const TABS = [
  */
 export default function KitchenMeatView({ user, initialDate = null }) {
   const canFill = can(user, ABILITIES.MEAT_SHEET_FILL);
-  const canExpect = can(user, ABILITIES.MEAT_KITCHEN_EXPECTED);
+  const canExpect = canSeeMeatControl(user);
   const allowed = canFill || canExpect;
   const fromNotice = typeof initialDate === 'string' && initialDate !== '';
   const [tab, setTab] = useState(() => initialTab(canFill, canExpect, fromNotice));

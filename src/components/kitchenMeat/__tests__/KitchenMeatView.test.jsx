@@ -232,4 +232,21 @@ describe('KitchenMeatView', () => {
 
     await waitFor(() => expect(fetchKitchenMeatSheet).toHaveBeenCalledWith(yesterday));
   });
+
+  it('con solo meat.inventory.view ve Control e Historial, sin Planilla ni botón anular', async () => {
+    const viewer = {
+      id: 9,
+      capabilities: { role: 'lounge_staff', abilities: [ABILITIES.MEAT_INVENTORY_VIEW] },
+    };
+
+    render(<KitchenMeatView user={viewer} />);
+
+    expect(screen.queryByRole('tab', { name: 'Planilla' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Control' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Historial' })).toBeTruthy();
+
+    await screen.findByRole('article', { name: 'Corte Lomo' });
+    expect(fetchKitchenMeatSheet).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /anular/i })).toBeNull();
+  });
 });

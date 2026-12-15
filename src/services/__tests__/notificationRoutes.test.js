@@ -93,6 +93,13 @@ describe('notificationRoutes security and routing', () => {
   });
 
   describe('resolveNotificationRoute', () => {
+    beforeEach(() => {
+      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
+        id: 1,
+        capabilities: { is_owner: true, role: 'owner' },
+      });
+    });
+
     it('rejects disallowed screens returning null', () => {
       expect(resolveNotificationRoute('external_url', {})).toBeNull();
       expect(resolveNotificationRoute('settings', {})).toBeNull();
@@ -195,7 +202,7 @@ describe('notificationRoutes security and routing', () => {
     it('resolves cierre_caja to cashclose subview for user with cash.review (owner or admin)', () => {
       const adminUser = {
         id: 1,
-        capabilities: { abilities: [ABILITIES.CASH_REVIEW, ABILITIES.CASH_REGISTER] },
+        capabilities: { role: 'admin', abilities: [ABILITIES.CASH_REVIEW, ABILITIES.CASH_REGISTER] },
       };
       const route = resolveNotificationRoute('cierre_caja', { date: '2026-10-07' }, adminUser);
       expect(route).toEqual({
@@ -205,15 +212,14 @@ describe('notificationRoutes security and routing', () => {
       });
     });
 
-    it('resolves cierre_caja to cash_declaration subview for lounge head (cash.register without cash.review) (Brief 35p)', () => {
+    it('resolves cierre_caja to caja tab for lounge head (cash.register without cash.review) (Brief 73p)', () => {
       const loungeHeadUser = {
         id: 5,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
+        capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER] },
       };
       const route = resolveNotificationRoute('cierre_caja', { date: '2026-11-02' }, loungeHeadUser);
       expect(route).toEqual({
-        tab: 'mas',
-        subView: 'cash_declaration',
+        tab: 'caja',
         params: { date: '2026-11-02' },
       });
     });
@@ -221,13 +227,12 @@ describe('notificationRoutes security and routing', () => {
     it('resolves cierre_caja using stored user if userContext is not passed', () => {
       vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
         id: 5,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
+        capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER] },
       });
 
       const route = resolveNotificationRoute('cierre_caja', { date: '2026-11-02' });
       expect(route).toEqual({
-        tab: 'mas',
-        subView: 'cash_declaration',
+        tab: 'caja',
         params: { date: '2026-11-02' },
       });
     });
@@ -235,7 +240,7 @@ describe('notificationRoutes security and routing', () => {
     it('resolves mesas_abiertas with fecha to the cash close detail for owner or admin (Brief 47p)', () => {
       const ownerUser = {
         id: 1,
-        capabilities: { abilities: [ABILITIES.CASH_REVIEW, ABILITIES.CASH_REGISTER] },
+        capabilities: { is_owner: true, role: 'owner', abilities: [ABILITIES.CASH_REVIEW, ABILITIES.CASH_REGISTER] },
       };
 
       expect(resolveNotificationRoute('mesas_abiertas', { fecha: '2026-11-09' }, ownerUser)).toEqual({
@@ -245,23 +250,22 @@ describe('notificationRoutes security and routing', () => {
       });
     });
 
-    it('resolves mesas_abiertas to the open tables screen for a lounge head (Brief 47p)', () => {
+    it('resolves mesas_abiertas to the chat for a lounge head without Más (Brief 73p)', () => {
       const loungeHeadUser = {
         id: 5,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER, ABILITIES.TABLES_VIEW] },
+        capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER, ABILITIES.TABLES_VIEW] },
       };
 
       expect(resolveNotificationRoute('mesas_abiertas', { fecha: '2026-11-09' }, loungeHeadUser)).toEqual({
-        tab: 'mas',
-        subView: 'open_tables',
-        params: { fecha: '2026-11-09' },
+        tab: 'ualdo',
+        params: {},
       });
     });
 
     it('ignores parameters that sanitizeActionParams does not allow (Brief 47p)', () => {
       const ownerUser = {
         id: 1,
-        capabilities: { abilities: [ABILITIES.CASH_REVIEW] },
+        capabilities: { is_owner: true, role: 'owner', abilities: [ABILITIES.CASH_REVIEW] },
       };
 
       const route = resolveNotificationRoute(
@@ -329,11 +333,12 @@ describe('notificationRoutes security and routing', () => {
       });
     });
 
-    it('resolves carnes_cocina with valid fecha and falls back to today when invalid (Brief 67p)', () => {
+    it('resolves carnes_cocina with valid fecha and falls back to today when invalid (Brief 67p / 73p)', () => {
       const today = todayDateString();
+      const cookUser = { id: 2, capabilities: { role: 'kitchen_staff', abilities: [ABILITIES.MEAT_SHEET_FILL] } };
 
       expect(ALLOWED_SCREENS.has('carnes_cocina')).toBe(true);
-      expect(resolveNotificationRoute('carnes_cocina', { fecha: '2026-11-30' })).toEqual({
+      expect(resolveNotificationRoute('carnes_cocina', { fecha: '2026-11-30' }, cookUser)).toEqual({
         tab: 'carnes',
         params: { fecha: '2026-11-30' },
       });
@@ -342,18 +347,22 @@ describe('notificationRoutes security and routing', () => {
           fecha: '2026-02-30',
           url: 'https://evil.example',
           id: 99,
-        })
+        }, cookUser)
       ).toEqual({
         tab: 'carnes',
         params: { fecha: today },
       });
-      expect(resolveNotificationRoute('carnes_cocina', { fecha: '30-11-2026' })).toEqual({
+      expect(resolveNotificationRoute('carnes_cocina', { fecha: '30-11-2026' }, cookUser)).toEqual({
         tab: 'carnes',
         params: { fecha: today },
       });
-      expect(resolveNotificationRoute('carnes_cocina')).toEqual({
+      expect(resolveNotificationRoute('carnes_cocina', {}, cookUser)).toEqual({
         tab: 'carnes',
         params: { fecha: today },
+      });
+      expect(resolveNotificationRoute('carnes_cocina', { fecha: '2026-11-30' }, { id: 3, capabilities: { role: 'lounge_head', abilities: [] } })).toEqual({
+        tab: 'ualdo',
+        params: {},
       });
     });
 
@@ -369,11 +378,15 @@ describe('notificationRoutes security and routing', () => {
 describe('notificationRoutes con personal de base (Brief 69p)', () => {
   const kitchenStaff = {
     id: 21,
-    capabilities: { role: 'kitchen_staff', abilities: [ABILITIES.MEAT_KITCHEN_VIEW] },
+    capabilities: { role: 'kitchen_staff', abilities: [ABILITIES.MEAT_SHEET_FILL] },
+  };
+  const kitchenHead = {
+    id: 7,
+    capabilities: { role: 'kitchen_head', abilities: [ABILITIES.MEAT_SHEET_FILL] },
   };
   const loungeHead = {
     id: 6,
-    capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER, ABILITIES.MEAT_KITCHEN_VIEW] },
+    capabilities: { role: 'lounge_head', abilities: [ABILITIES.CASH_REGISTER] },
   };
   const MORE_SCREENS = [
     ['inventario', { subView: 'daily_close' }],
@@ -419,16 +432,14 @@ describe('notificationRoutes con personal de base (Brief 69p)', () => {
     expect(resolveNotificationRoute('chat', {}, kitchenStaff)).toEqual({ tab: 'ualdo', params: {} });
   });
 
-  it('un aviso que hoy abre con subvista o parámetros conserva su destino para un jefe', () => {
-    expect(resolveNotificationRoute('inventario', { subView: 'daily_close' }, loungeHead)).toEqual({
-      tab: 'mas',
-      subView: 'daily_close',
-      params: { subView: 'daily_close' },
+  it('un aviso que iba a Más lleva al chat para un jefe de cocina o salón (Brief 73p)', () => {
+    expect(resolveNotificationRoute('inventario', { subView: 'daily_close' }, kitchenHead)).toEqual({
+      tab: 'ualdo',
+      params: {},
     });
     expect(resolveNotificationRoute('pedidos', { id: 5 }, loungeHead)).toEqual({
-      tab: 'mas',
-      subView: 'pedidos',
-      params: { id: 5 },
+      tab: 'ualdo',
+      params: {},
     });
   });
 

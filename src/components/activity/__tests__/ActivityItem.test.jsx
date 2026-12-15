@@ -5,6 +5,7 @@ import ActivityItem from '../ActivityItem';
 
 describe('ActivityItem (Brief 46p)', () => {
   it('con referencia a reserva abre la pantalla de reserva mediante onNavigate', () => {
+    localStorage.setItem('ualdo_user', JSON.stringify({ id: 1, capabilities: { is_owner: true, role: 'owner' } }));
     const onNavigate = vi.fn();
     const item = {
       id: 1,
