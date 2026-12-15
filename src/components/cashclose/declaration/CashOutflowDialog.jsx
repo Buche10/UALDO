@@ -1,22 +1,14 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, RefreshCw } from 'lucide-react';
+import { generateClientUuid } from '../../../hooks/useCashMovementSubmit';
 import {
   OUTFLOW_KINDS,
   REQUIRED_OUTFLOW_COUNTERPARTY_KINDS,
   createCashOutflow,
 } from '../../../services/cashCloseClient';
-
-function generateClientUuid() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+import DeclarationNotice from './DeclarationNotice';
+import DialogField from './DialogField';
 
 function extractFieldErrors(res) {
   const raw = res?.fieldErrors || res?.data?.errors;
@@ -46,21 +38,25 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
     setFieldErrors({});
     setSubmitting(true);
 
-    const res = await createCashOutflow(
-      { business_date: fecha, kind, counterparty, amount, note },
-      clientUuidRef.current
-    );
-    setSubmitting(false);
+    try {
+      const res = await createCashOutflow(
+        { business_date: fecha, kind, counterparty, amount, note },
+        clientUuidRef.current
+      );
 
-    if (res.ok) {
-      onSaved?.();
-      onClose?.();
-      return;
+      if (res.ok) {
+        onSaved?.();
+        onClose?.();
+        return;
+      }
+
+      setFieldErrors(extractFieldErrors(res));
+      setError(res.error || 'No se pudo registrar la salida.');
+    } catch {
+      setError('No se pudo registrar la salida. Intenta de nuevo.');
+    } finally {
+      setSubmitting(false);
     }
-
-    const fErrors = extractFieldErrors(res);
-    setFieldErrors(fErrors);
-    setError(res.error || 'No se pudo registrar la salida.');
   };
 
   return createPortal(
@@ -108,17 +104,10 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
           </button>
         </div>
 
-        {error && (
-          <div role="alert" style={{ padding: '8px 12px', borderRadius: '10px', background: 'var(--error-soft)', border: '1px solid var(--border-error)', color: 'var(--error)', fontSize: '12px' }}>
-            {error}
-          </div>
-        )}
+        {error && <DeclarationNotice>{error}</DeclarationNotice>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label htmlFor="outflow_kind" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
-              Tipo
-            </label>
+          <DialogField id="outflow_kind" label="Tipo">
             <select
               id="outflow_kind"
               className="form-input"
@@ -129,12 +118,13 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
-          </div>
+          </DialogField>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label htmlFor="outflow_counterparty" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
-              {requiresCounterparty ? 'A quién (obligatorio)' : 'A quién (opcional)'}
-            </label>
+          <DialogField
+            id="outflow_counterparty"
+            label={requiresCounterparty ? 'A quién (obligatorio)' : 'A quién (opcional)'}
+            error={fieldErrors.counterparty}
+          >
             <input
               id="outflow_counterparty"
               type="text"
@@ -144,15 +134,9 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
               onChange={(e) => setCounterparty(e.target.value)}
               placeholder={kind === 'adelanto_personal' ? 'Nombre del trabajador' : 'Proveedor o detalle'}
             />
-            {fieldErrors.counterparty && (
-              <span role="alert" style={{ fontSize: '11px', color: 'var(--error)' }}>{fieldErrors.counterparty}</span>
-            )}
-          </div>
+          </DialogField>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label htmlFor="outflow_amount" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
-              Monto (USD)
-            </label>
+          <DialogField id="outflow_amount" label="Monto (USD)" error={fieldErrors.amount}>
             <input
               id="outflow_amount"
               type="text"
@@ -162,15 +146,9 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
             />
-            {fieldErrors.amount && (
-              <span role="alert" style={{ fontSize: '11px', color: 'var(--error)' }}>{fieldErrors.amount}</span>
-            )}
-          </div>
+          </DialogField>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label htmlFor="outflow_note" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
-              Nota (opcional)
-            </label>
+          <DialogField id="outflow_note" label="Nota (opcional)" error={fieldErrors.note}>
             <input
               id="outflow_note"
               type="text"
@@ -180,10 +158,7 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
               onChange={(e) => setNote(e.target.value)}
               placeholder="Hasta 200 caracteres"
             />
-            {fieldErrors.note && (
-              <span role="alert" style={{ fontSize: '11px', color: 'var(--error)' }}>{fieldErrors.note}</span>
-            )}
-          </div>
+          </DialogField>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
             <button

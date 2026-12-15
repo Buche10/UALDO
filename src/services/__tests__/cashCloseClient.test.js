@@ -6,6 +6,7 @@ import {
   DIFFERENCE_CAUSES,
   DIFFERENCE_CAUSE_LABELS,
   RECOUNT_MESSAGE,
+  HEAD_DECLARABLE_MEDIA,
   listCloses,
   getClose,
   reviewClose,
@@ -325,6 +326,54 @@ describe('cashCloseClient', () => {
       expect(requestSpy).not.toHaveBeenCalled();
     });
 
+    it('rechaza un nombre de grupo como medio sin llamar al motor (Brief 72p_fix)', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request');
+
+      for (const grupo of ['tarjetas', 'transferencias', 'decoracion', 'pedidos_ya', 'efectivo']) {
+        const res = await submitDeclaration('hoy', {
+          efectivo_contado: '100.00',
+          propinas: '0',
+          medios: [{ medio: grupo, monto: '25.00' }],
+        });
+        expect(res.ok).toBe(false);
+        expect(res.status).toBe(400);
+        expect(res.error).toBe('Medio de pago no válido.');
+      }
+
+      expect(requestSpy).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un medio inventado aunque el monto sea valido', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request');
+
+      const res = await submitDeclaration('hoy', {
+        efectivo_contado: '100.00',
+        propinas: '0',
+        medios: [{ medio: 'tarjetas', monto: 'abc' }],
+      });
+
+      expect(res.ok).toBe(false);
+      expect(res.error).toBe('Medio de pago no válido.');
+      expect(requestSpy).not.toHaveBeenCalled();
+    });
+
+    it('acepta los 9 medios individuales que declara el jefe', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request').mockResolvedValue({ ok: true, status: 200, data: {} });
+      const medios = HEAD_DECLARABLE_MEDIA.map((medio) => ({ medio, monto: '0.00' }));
+
+      const res = await submitDeclaration('hoy', {
+        efectivo_contado: '100.00',
+        propinas: '5.00',
+        medios,
+      });
+
+      expect(res.ok).toBe(true);
+      expect(requestSpy).toHaveBeenCalledWith('/restaurant/cash-close/hoy/declaracion', {
+        method: 'PUT',
+        body: { efectivo_contado: '100.00', propinas: '5.00', medios },
+      });
+    });
+
     it('rechaza diferencia_cause fuera de la lista cerrada', async () => {
       const requestSpy = vi.spyOn(apiClient, 'request');
       const res = await submitDeclaration('hoy', {
@@ -499,6 +548,23 @@ describe('cashCloseClient', () => {
         method: 'POST',
         body: { motivo: 'Monto equivocado' },
       });
+    });
+
+    it('voidCashOutflow exige un motivo de 3 a 200 caracteres (Brief 72p_fix)', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request');
+
+      const vacio = await voidCashOutflow(5, '');
+      expect(vacio.ok).toBe(false);
+      expect(vacio.error).toBe('El motivo de anulación debe tener entre 3 y 200 caracteres.');
+
+      const corto = await voidCashOutflow(5, 'ab');
+      expect(corto.ok).toBe(false);
+      expect(corto.status).toBe(400);
+
+      const largo = await voidCashOutflow(5, 'x'.repeat(201));
+      expect(largo.ok).toBe(false);
+
+      expect(requestSpy).not.toHaveBeenCalled();
     });
   });
 

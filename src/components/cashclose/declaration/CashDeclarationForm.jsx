@@ -1,19 +1,29 @@
 import React, { useState } from 'react';
-import { AlertTriangle, AlertCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { submitDeclaration, RECOUNT_MESSAGE } from '../../../services/cashCloseClient';
 import DeclarationMethodRow from './DeclarationMethodRow';
+import DeclarationGroupBlock from './DeclarationGroupBlock';
 import DeclarationCauseFields from './DeclarationCauseFields';
+import DeclarationNotice from './DeclarationNotice';
+import {
+  GRUPO_EFECTIVO,
+  MOTOR_SIN_LISTA,
+  parseDec,
+  gruposSinLista,
+  mediosDelGrupo,
+  mediosDelEnvio,
+  montarValoresIniciales,
+} from './declarationHelpers';
 
-function parseDec(raw) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const n = parseFloat(String(raw).replace(',', '.'));
-  return Number.isFinite(n) ? n : null;
-}
+const AYUDA_PROPINAS = 'El total de propinas del día, en efectivo y en vouchers';
 
 export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   const mediosList = Array.isArray(declaration?.medios) ? declaration.medios : [];
-  const efectivoItem = mediosList.find((m) => m.medio === 'efectivo');
-  const nonCashMedios = mediosList.filter((m) => m.medio !== 'efectivo');
+  const efectivoItem = mediosList.find((m) => m.medio === GRUPO_EFECTIVO);
+  const grupos = mediosList.filter((m) => m.medio !== GRUPO_EFECTIVO);
+  const gruposPintables = grupos.filter((g) => mediosDelGrupo(g).length > 0);
+  // Brief 72p_fix: sin la lista de medios del motor no se puede declarar por medio.
+  const sinListaDelMotor = grupos.length === 0 || gruposSinLista(grupos).length > 0;
 
   // Brief 70p: en un borrador el campo arranca vacío. Si todavía no declaró el jefe,
   // lo que llega en "declarado" es el conteo del cajero de RunFood, no lo contado aquí.
@@ -22,20 +32,13 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
     if (!yaDeclaroElJefe || item?.declarado === null || item?.declarado === undefined) return '';
     return String(item.declarado);
   };
+  const propinasItem = declaration?.propinas === null || declaration?.propinas === undefined
+    ? null
+    : { declarado: declaration.propinas };
 
   const [efectivoContado, setEfectivoContado] = useState(() => valorInicial(efectivoItem));
-  const [propinas, setPropinas] = useState(() => {
-    if (!yaDeclaroElJefe || declaration?.propinas === null || declaration?.propinas === undefined) return '';
-    return String(declaration.propinas);
-  });
-  const [mediosValues, setMediosValues] = useState(() => {
-    const initial = {};
-    for (const m of nonCashMedios) {
-      initial[m.medio] = valorInicial(m);
-    }
-    return initial;
-  });
-
+  const [propinas, setPropinas] = useState(() => valorInicial(propinasItem));
+  const [mediosValues, setMediosValues] = useState(() => montarValoresIniciales(grupos, valorInicial));
   const [recountMode, setRecountMode] = useState(Boolean(declaration?.recount_count > 0));
   const [recountMessage, setRecountMessage] = useState(null);
   const [showCauseSelector, setShowCauseSelector] = useState(Boolean(declaration?.recount_count >= 1));
@@ -44,14 +47,13 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
 
-  const validateSubmission = () => {
+  const validar = () => {
     if (parseDec(efectivoContado) === null) return 'Ingresa el monto de efectivo contado.';
     if (parseDec(propinas) === null) return 'Ingresa el monto de propinas (usa 0 si no hubo).';
-    if (showCauseSelector) {
-      if (!differenceCause) return 'Selecciona la causa de la diferencia.';
-      if (['otro', 'faltante_sin_explicar'].includes(differenceCause) && !differenceExplanation.trim()) {
-        return 'La explicación es obligatoria para esta causa.';
-      }
+    if (!showCauseSelector) return null;
+    if (!differenceCause) return 'Selecciona la causa de la diferencia.';
+    if (['otro', 'faltante_sin_explicar'].includes(differenceCause) && !differenceExplanation.trim()) {
+      return 'La explicación es obligatoria para esta causa.';
     }
     return null;
   };
@@ -59,13 +61,15 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError(null);
-    const err = validateSubmission();
+    if (sinListaDelMotor) return;
+
+    const err = validar();
     if (err) { setFormError(err); return; }
 
     const payload = {
       efectivo_contado: efectivoContado,
       propinas,
-      medios: nonCashMedios.map((m) => ({ medio: m.medio, monto: mediosValues[m.medio] !== '' ? mediosValues[m.medio] : '0.00' })),
+      medios: mediosDelEnvio(grupos, mediosValues),
     };
     if (showCauseSelector && differenceCause) {
       payload.difference_cause = differenceCause;
@@ -94,16 +98,14 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
     setFormError(res.error || 'Error al enviar la declaración.');
   };
 
-  const buttonLabel = isSubmitting ? 'Enviando...' : showCauseSelector ? 'Enviar con justificación' : recountMode ? 'Enviar recuento' : 'Enviar cierre';
+  const bloqueado = isSubmitting || sinListaDelMotor;
+  const buttonLabel = isSubmitting
+    ? 'Enviando...'
+    : showCauseSelector ? 'Enviar con justificación' : recountMode ? 'Enviar recuento' : 'Enviar cierre';
 
   return (
     <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {recountMessage && (
-        <div role="alert" style={{ padding: '12px 14px', borderRadius: '12px', background: 'var(--warning-soft)', border: '1px solid var(--border-warning)', color: 'var(--warning)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertTriangle size={18} />
-          <span>{recountMessage}</span>
-        </div>
-      )}
+      {recountMessage && <DeclarationNotice tone="warning">{recountMessage}</DeclarationNotice>}
 
       <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>
         Escribe lo que contaste. Ualdo lo compara con RunFood cuando envías. Si de un medio no hubo
@@ -117,24 +119,23 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
         onChange={(_, val) => setEfectivoContado(val)}
       />
 
-      {nonCashMedios.map((m) => {
-        const isDecoracion = m.medio === 'decoracion';
-        return (
-          <DeclarationMethodRow
-            key={m.medio}
-            medio={m.medio}
-            etiqueta={isDecoracion ? 'Decoración' : (m.etiqueta || m.medio)}
-            help={isDecoracion ? 'Lo cobrado por decoración (efectivo, tarjeta y transferencia)' : ''}
-            value={mediosValues[m.medio] || ''}
-            onChange={(k, val) => setMediosValues((prev) => ({ ...prev, [k]: val }))}
-          />
-        );
-      })}
+      {gruposPintables.map((grupo) => (
+        <DeclarationGroupBlock
+          key={grupo.medio}
+          grupo={grupo}
+          valores={mediosValues}
+          onChange={(k, val) => setMediosValues((prev) => ({ ...prev, [k]: val }))}
+        />
+      ))}
+
+      {sinListaDelMotor && (
+        <DeclarationNotice tone="warning" role="status">{MOTOR_SIN_LISTA}</DeclarationNotice>
+      )}
 
       <DeclarationMethodRow
         medio="propinas"
         etiqueta="Propinas"
-        help="El total de propinas del día, en efectivo y en vouchers"
+        help={AYUDA_PROPINAS}
         value={propinas}
         onChange={(_, val) => setPropinas(val)}
       />
@@ -148,16 +149,11 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
         />
       )}
 
-      {formError && (
-        <div role="alert" style={{ padding: '10px 14px', borderRadius: '12px', background: 'var(--error-soft)', border: '1px solid var(--border-error)', color: 'var(--error)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertCircle size={16} />
-          <span>{formError}</span>
-        </div>
-      )}
+      {formError && <DeclarationNotice>{formError}</DeclarationNotice>}
 
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={bloqueado}
         className="btn-primary"
         style={{
           padding: '12px 24px',
@@ -167,7 +163,8 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
           border: 'none',
           background: 'var(--accent)',
           color: 'var(--bg-dark)',
-          cursor: isSubmitting ? 'not-allowed' : 'pointer',
+          cursor: bloqueado ? 'not-allowed' : 'pointer',
+          opacity: sinListaDelMotor ? 0.6 : 1,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

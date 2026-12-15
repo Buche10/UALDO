@@ -1,37 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, ShieldAlert, CheckCircle2, AlertTriangle, Calendar, User } from 'lucide-react';
+import { ArrowLeft, ShieldAlert, Calendar, User } from 'lucide-react';
 import { getUser } from '../../../services/auth';
 import { can, ABILITIES } from '../../../services/permissions';
-import { formatUsd } from '../../../services/money';
-import { getDeclaration, normalizeOutflows, DIFFERENCE_CAUSE_LABELS } from '../../../services/cashCloseClient';
-import CashDeclarationForm from './CashDeclarationForm';
+import { getDeclaration, normalizeOutflows } from '../../../services/cashCloseClient';
 import CashCloseNotReady from './CashCloseNotReady';
+import CashDeclarationForm from './CashDeclarationForm';
+import CashDeclarationSummary from './CashDeclarationSummary';
 import CashOutflowsSection from './CashOutflowsSection';
-
-const getStatusBadge = (estado) => {
-  if (estado === 'cerrado') {
-    return {
-      label: 'Cerrado',
-      style: { background: 'var(--success-soft)', color: 'var(--success)', border: '1px solid var(--border-success)' },
-    };
-  }
-  if (estado === 'revision') {
-    return {
-      label: 'En revisión',
-      style: { background: 'var(--warning-soft)', color: 'var(--warning)', border: '1px solid var(--border-warning)' },
-    };
-  }
-  if (estado === 'esperando_runfood') {
-    return {
-      label: 'Esperando a RunFood',
-      style: { background: 'var(--surface-soft)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)' },
-    };
-  }
-  return {
-    label: 'Por declarar',
-    style: { background: 'var(--surface-soft)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)' },
-  };
-};
+import DeclarationNotice from './DeclarationNotice';
+import { getDeclarationBadge } from './declarationHelpers';
 
 export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const [currentUser] = useState(() => getUser());
@@ -96,18 +73,17 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   }
 
   const estado = declaration?.estado || 'borrador';
-  const badge = notReady ? getStatusBadge('esperando_runfood') : getStatusBadge(estado);
+  const badge = notReady ? getDeclarationBadge('esperando_runfood') : getDeclarationBadge(estado);
   const isClosedOrReview = estado === 'cerrado' || estado === 'revision';
   const declaredBy = typeof declaration?.declared_by === 'object' ? declaration.declared_by?.name : declaration?.declared_by;
   const mediosList = Array.isArray(declaration?.medios) ? declaration.medios : [];
   const salidasList = normalizeOutflows(declaration?.salidas);
-  const totalSalidas = salidasList.reduce((acc, s) => acc + s.monto, 0);
-  const propinasDeclaradas = declaration?.propinas !== null && declaration?.propinas !== undefined ? declaration.propinas : 0;
+  const fechaVista = declaration?.fecha || selectedDate;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        {onBack && (
+      {onBack && (
+        <div style={{ display: 'flex', alignItems: 'center' }}>
           <button
             type="button"
             onClick={onBack}
@@ -116,8 +92,8 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
             <ArrowLeft size={16} />
             <span>Volver a módulos</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
         <div>
@@ -128,27 +104,32 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
         </div>
 
         <div style={{ display: 'flex', gap: '4px', background: 'var(--surface-soft)', padding: '3px', borderRadius: '9999px', border: '1px solid var(--border-glass)' }}>
-          <button
-            type="button"
-            onClick={() => handleDateChange('hoy')}
-            style={{ padding: '6px 14px', borderRadius: '9999px', border: 'none', background: selectedDate === 'hoy' ? 'var(--accent)' : 'transparent', color: selectedDate === 'hoy' ? 'var(--bg-dark)' : 'var(--text-muted)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-          >
-            Hoy
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDateChange('ayer')}
-            style={{ padding: '6px 14px', borderRadius: '9999px', border: 'none', background: selectedDate === 'ayer' ? 'var(--accent)' : 'transparent', color: selectedDate === 'ayer' ? 'var(--bg-dark)' : 'var(--text-muted)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-          >
-            Ayer
-          </button>
+          {['hoy', 'ayer'].map((opcion) => (
+            <button
+              key={opcion}
+              type="button"
+              onClick={() => handleDateChange(opcion)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '9999px',
+                border: 'none',
+                background: selectedDate === opcion ? 'var(--accent)' : 'transparent',
+                color: selectedDate === opcion ? 'var(--bg-dark)' : 'var(--text-muted)',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {opcion === 'hoy' ? 'Hoy' : 'Ayer'}
+            </button>
+          ))}
         </div>
       </div>
 
       <div className="glass-card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Calendar size={14} color="var(--accent)" />
-          <span style={{ fontSize: '13px', fontWeight: 600 }}>{declaration?.fecha || selectedDate}</span>
+          <span style={{ fontSize: '13px', fontWeight: 600 }}>{fechaVista}</span>
           <span style={{ padding: '3px 10px', borderRadius: '9999px', fontSize: '11px', fontWeight: 600, ...badge.style }}>
             {badge.label}
           </span>
@@ -163,17 +144,10 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
       </div>
 
       {resultMessage && (
-        <div role="status" style={{ padding: '12px 14px', borderRadius: '12px', background: estado === 'cerrado' ? 'var(--success-soft)' : 'var(--warning-soft)', border: `1px solid ${estado === 'cerrado' ? 'var(--border-success)' : 'var(--border-warning)'}`, color: estado === 'cerrado' ? 'var(--success)' : 'var(--warning)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {estado === 'cerrado' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-          <strong style={{ fontSize: '13px' }}>{resultMessage}</strong>
-        </div>
+        <DeclarationNotice tone={estado === 'cerrado' ? 'success' : 'warning'} role="status">{resultMessage}</DeclarationNotice>
       )}
 
-      {error && (
-        <div role="alert" style={{ padding: '10px 14px', borderRadius: '12px', background: 'var(--error-soft)', border: '1px solid var(--border-error)', color: 'var(--error)', fontSize: '13px' }}>
-          {error}
-        </div>
-      )}
+      {error && <DeclarationNotice>{error}</DeclarationNotice>}
 
       {notReady && !loading ? (
         <CashCloseNotReady onRetry={() => fetchDeclaration(selectedDate)} />
@@ -183,37 +157,15 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
         </div>
       ) : isClosedOrReview ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div className="glass-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>Resumen declarado</h4>
-            {mediosList.map((m) => (
-              <div key={m.medio} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '6px' }}>
-                <span style={{ textTransform: 'capitalize' }}>{m.etiqueta || m.medio}</span>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  {m.esperado !== null && m.esperado !== undefined && (
-                    <span style={{ color: 'var(--text-muted)' }}>Esp: {formatUsd(m.esperado)}</span>
-                  )}
-                  <span>Decl: <strong>{formatUsd(m.declarado)}</strong></span>
-                </div>
-              </div>
-            ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '6px' }}>
-              <span>Propinas declaradas</span>
-              <strong>{formatUsd(propinasDeclaradas)}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingBottom: '2px' }}>
-              <span>Salidas registradas</span>
-              <strong>{formatUsd(totalSalidas)}</strong>
-            </div>
-            {estado === 'revision' && declaration?.difference_cause && (
-              <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--warning)' }}>
-                <div><strong>Causa: </strong>{DIFFERENCE_CAUSE_LABELS[declaration.difference_cause] || declaration.difference_cause}</div>
-                {declaration.difference_explanation && <div><strong>Explicación: </strong>{declaration.difference_explanation}</div>}
-              </div>
-            )}
-          </div>
+          <CashDeclarationSummary
+            declaration={declaration}
+            estado={estado}
+            medios={mediosList}
+            salidas={salidasList}
+          />
           <CashOutflowsSection
             salidas={salidasList}
-            fecha={declaration?.fecha || selectedDate}
+            fecha={fechaVista}
             isClosed
             onChanged={() => fetchDeclaration(selectedDate)}
           />
@@ -224,7 +176,7 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
           {declaration && (
             <CashOutflowsSection
               salidas={salidasList}
-              fecha={declaration?.fecha || selectedDate}
+              fecha={fechaVista}
               isClosed={false}
               onChanged={() => fetchDeclaration(selectedDate)}
             />

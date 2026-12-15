@@ -54,4 +54,31 @@ describe('CashOutflowDialog (Brief 72p)', () => {
       expect(onClose).toHaveBeenCalled();
     });
   });
+
+  it('muestra el error lanzado por el cliente y libera el botón de guardar', async () => {
+    const createSpy = vi
+      .spyOn(cashCloseClient, 'createCashOutflow')
+      .mockRejectedValue(new Error('red caido'));
+
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+
+    render(<CashOutflowDialog fecha="2026-12-14" onClose={onClose} onSaved={onSaved} />);
+
+    fireEvent.change(screen.getByLabelText(/Monto/i), { target: { value: '25.00' } });
+    fireEvent.change(screen.getByLabelText(/A quién/i), { target: { value: 'Hielo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar salida' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('No se pudo registrar la salida. Intenta de nuevo.')).toBeInTheDocument();
+    });
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // El botón vuelve a estar disponible después del fallo
+    const guardar = screen.getByRole('button', { name: 'Guardar salida' });
+    expect(guardar).not.toBeDisabled();
+  });
 });

@@ -4,6 +4,10 @@ import { formatUsd } from '../../../services/money';
 import { normalizeOutflows, voidCashOutflow } from '../../../services/cashCloseClient';
 import CashOutflowDialog from './CashOutflowDialog';
 
+// Brief 72p_fix: anular siempre pide un motivo escrito por el jefe.
+const MIN_MOTIVO = 3;
+const MAX_MOTIVO = 200;
+
 export default function CashOutflowsSection({ salidas = [], fecha, isClosed = false, onChanged }) {
   const items = normalizeOutflows(salidas);
   const [showDialog, setShowDialog] = useState(false);
@@ -19,18 +23,27 @@ export default function CashOutflowsSection({ salidas = [], fecha, isClosed = fa
   };
 
   const handleConfirmVoid = async (id) => {
-    const motivo = voidMotivo.trim() || 'Anulado por el jefe de salón';
+    const motivo = voidMotivo.trim();
+    if (motivo.length < MIN_MOTIVO || motivo.length > MAX_MOTIVO) {
+      setVoidError(`Escribe el motivo de anulación (entre ${MIN_MOTIVO} y ${MAX_MOTIVO} caracteres).`);
+      return;
+    }
+
     setVoidError(null);
     setVoiding(true);
-    const res = await voidCashOutflow(id, motivo);
-    setVoiding(false);
-
-    if (res.ok) {
-      setConfirmVoidId(null);
-      setVoidMotivo('');
-      onChanged?.();
-    } else {
-      setVoidError(res.error || 'No se pudo anular la salida.');
+    try {
+      const res = await voidCashOutflow(id, motivo);
+      if (res.ok) {
+        setConfirmVoidId(null);
+        setVoidMotivo('');
+        onChanged?.();
+      } else {
+        setVoidError(res.error || 'No se pudo anular la salida.');
+      }
+    } catch {
+      setVoidError('No se pudo anular la salida. Intenta de nuevo.');
+    } finally {
+      setVoiding(false);
     }
   };
 
@@ -131,31 +144,37 @@ export default function CashOutflowsSection({ salidas = [], fecha, isClosed = fa
               </div>
 
               {confirmVoidId === item.id && (
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border-glass)', paddingTop: '8px' }}>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={voidMotivo}
-                    onChange={(e) => setVoidMotivo(e.target.value)}
-                    placeholder="Motivo de anulación"
-                    maxLength={200}
-                    style={{ flex: '1 1 160px', fontSize: '12px', padding: '6px 8px' }}
-                  />
-                  <button
-                    type="button"
-                    disabled={voiding}
-                    onClick={() => handleConfirmVoid(item.id)}
-                    style={{ padding: '6px 12px', borderRadius: '9999px', border: 'none', background: 'var(--error)', color: 'var(--ualdo-blanco)', fontSize: '11px', fontWeight: 600, cursor: voiding ? 'not-allowed' : 'pointer' }}
-                  >
-                    {voiding ? 'Anulando...' : 'Confirmar'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmVoidId(null)}
-                    style={{ padding: '6px 12px', borderRadius: '9999px', border: '1px solid var(--border-glass)', background: 'var(--chip-bg)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    Cancelar
-                  </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid var(--border-glass)', paddingTop: '8px' }}>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={voidMotivo}
+                      onChange={(e) => setVoidMotivo(e.target.value)}
+                      placeholder="Motivo de anulación"
+                      aria-label="Motivo de anulación"
+                      maxLength={MAX_MOTIVO}
+                      style={{ flex: '1 1 160px', fontSize: '12px', padding: '6px 8px' }}
+                    />
+                    <button
+                      type="button"
+                      disabled={voiding}
+                      onClick={() => handleConfirmVoid(item.id)}
+                      style={{ padding: '6px 12px', borderRadius: '9999px', border: 'none', background: 'var(--error)', color: 'var(--ualdo-blanco)', fontSize: '11px', fontWeight: 600, cursor: voiding ? 'not-allowed' : 'pointer' }}
+                    >
+                      {voiding ? 'Anulando...' : 'Confirmar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmVoidId(null)}
+                      style={{ padding: '6px 12px', borderRadius: '9999px', border: '1px solid var(--border-glass)', background: 'var(--chip-bg)', color: 'var(--text-main)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                    El motivo es obligatorio: escribe entre {MIN_MOTIVO} y {MAX_MOTIVO} caracteres.
+                  </span>
                 </div>
               )}
             </div>

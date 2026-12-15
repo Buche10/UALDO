@@ -8,16 +8,97 @@ import * as cashCloseClient from '../../../../services/cashCloseClient';
 import { ABILITIES } from '../../../../services/permissions';
 
 describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
+  // Brief 77_fix del motor: cada grupo de "medios" trae sus medios individuales
+  // con la etiqueta corta que muestra el jefe, igual que en el papel del Libro.
+  const MEDIOS_CIEGOS = [
+    {
+      medio: 'efectivo',
+      etiqueta: 'efectivo',
+      esperado: null,
+      declarado: null,
+      diferencia: null,
+      medios: [{ medio: 'efectivo', etiqueta: 'Efectivo', declarado: null }],
+    },
+    {
+      medio: 'tarjetas',
+      etiqueta: 'tarjetas',
+      esperado: null,
+      declarado: null,
+      diferencia: null,
+      medios: [
+        { medio: 'credito', etiqueta: 'Crédito', declarado: null },
+        { medio: 'debito', etiqueta: 'Débito', declarado: null },
+        { medio: 'diners', etiqueta: 'Diners', declarado: null },
+      ],
+    },
+    {
+      medio: 'transferencias',
+      etiqueta: 'transferencias',
+      esperado: null,
+      declarado: null,
+      diferencia: null,
+      medios: [
+        { medio: 'pichincha', etiqueta: 'Pichincha', declarado: null },
+        { medio: 'de_una', etiqueta: 'De Una', declarado: null },
+        { medio: 'internacional', etiqueta: 'Internacional', declarado: null },
+      ],
+    },
+    {
+      medio: 'decoracion',
+      etiqueta: 'decoración',
+      esperado: null,
+      declarado: null,
+      diferencia: null,
+      medios: [
+        { medio: 'decoracion_efectivo', etiqueta: 'En efectivo', declarado: null },
+        { medio: 'decoracion_tarjeta', etiqueta: 'Con tarjeta', declarado: null },
+        { medio: 'decoracion_transferencia', etiqueta: 'Por transferencia', declarado: null },
+      ],
+    },
+  ];
+
+  // Motor viejo (Brief 77): grupos sin la lista de medios individuales.
+  const MEDIOS_SIN_LISTA = [
+    { medio: 'efectivo', etiqueta: 'efectivo', esperado: null, declarado: null, diferencia: null },
+    { medio: 'tarjetas', etiqueta: 'tarjetas', esperado: null, declarado: null, diferencia: null },
+    { medio: 'transferencias', etiqueta: 'transferencias', esperado: null, declarado: null, diferencia: null },
+    { medio: 'decoracion', etiqueta: 'decoración', esperado: null, declarado: null, diferencia: null },
+  ];
+
+  const MEDIOS_INDIVIDUALES = [
+    'credito', 'debito', 'diners',
+    'pichincha', 'de_una', 'internacional',
+    'decoracion_efectivo', 'decoracion_tarjeta', 'decoracion_transferencia',
+  ];
+
+  // Copia los grupos del motor y rellena esperado/declarado donde el mapa indica.
+  const conMontos = (mapa) => MEDIOS_CIEGOS.map((grupo) => ({
+    ...grupo,
+    esperado: mapa[grupo.medio] ?? null,
+    declarado: mapa[grupo.medio] ?? null,
+    diferencia: mapa[grupo.medio] === null || mapa[grupo.medio] === undefined ? null : 0,
+    medios: grupo.medios.map((m) => ({
+      ...m,
+      esperado: mapa[m.medio] ?? null,
+      declarado: mapa[m.medio] ?? null,
+    })),
+  }));
+
+  const asHead = () => vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
+    id: 15,
+    capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
+  });
+
   const mockBorradorDeclaration = {
     fecha: '2026-11-02',
     estado: 'borrador',
     head_declaration: true,
+    a_ciegas: true,
     recount_count: 0,
     declared_by: null,
-    medios: [
-      { medio: 'efectivo', etiqueta: 'Efectivo', esperado: 185.0, declarado: null, diferencia: null },
-      { medio: 'credito', etiqueta: 'Tarjeta de crédito', esperado: 486.37, declarado: null, diferencia: null },
-    ],
+    propinas: null,
+    total_vendido: null,
+    medios: MEDIOS_CIEGOS,
   };
 
   const mockCerradoDeclaration = {
@@ -30,10 +111,15 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     salidas: [
       { id: 1, tipo: 'pago_efectivo', etiqueta: 'pago en efectivo', a_quien: 'Hielo', monto: 40.0, nota: '', registrado_por: 'Carlos', hora: '21:10', es_mio: true },
     ],
-    medios: [
-      { medio: 'efectivo', etiqueta: 'Efectivo', esperado: 185.0, declarado: 185.0, diferencia: 0 },
-      { medio: 'credito', etiqueta: 'Tarjeta de crédito', esperado: 486.37, declarado: 486.37, diferencia: 0 },
-    ],
+    medios: conMontos({
+      efectivo: 185.0,
+      credito: 486.37,
+      tarjetas: 486.37,
+      transferencias: 24.5,
+      pichincha: 24.5,
+      decoracion: 30.75,
+      decoracion_efectivo: 30.75,
+    }),
     // Claves sensibles del motor que el jefe NUNCA debe ver
     tarjeta_neto: 450.25,
     gastos_del_libro: 120.0,
@@ -57,10 +143,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
 
     it('permite acceso al usuario con cash.register y carga la declaración de hoy', async () => {
-      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-        id: 15,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-      });
+      asHead();
 
       const getSpy = vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
         ok: true,
@@ -79,11 +162,6 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
   });
 
   describe('Caja que todavía no llega de RunFood (Brief 70p_fix)', () => {
-    const asHead = () => vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-      id: 15,
-      capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-    });
-
     it('muestra el aviso de RunFood en lugar del error y mantiene Hoy y Ayer', async () => {
       asHead();
       vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({ ok: false, status: 404, notReady: true });
@@ -119,10 +197,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
 
   describe('Selector de fecha y vistas cerrada / revisión', () => {
     it('alterna entre Hoy y Ayer consultando getDeclaration', async () => {
-      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-        id: 15,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-      });
+      asHead();
 
       const getSpy = vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
         ok: true,
@@ -144,10 +219,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
 
     it('muestra el estado cerrado con Declarado por y oculta netos, gastos y comisiones', async () => {
-      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-        id: 15,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-      });
+      asHead();
 
       vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
         ok: true,
@@ -173,10 +245,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
 
     it('el resumen cerrado sigue mostrando Esp y Decl con sus montos', async () => {
-      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-        id: 15,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-      });
+      asHead();
 
       vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
         ok: true,
@@ -200,11 +269,8 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(container.textContent).toContain('USD 40,00');
     });
 
-    it('omite Esp en el medio cuyo esperado llega en null', async () => {
-      vi.spyOn(apiClient, 'getStoredUser').mockReturnValue({
-        id: 15,
-        capabilities: { abilities: [ABILITIES.CASH_REGISTER] },
-      });
+    it('omite Esp en el grupo cuyo esperado llega en null', async () => {
+      asHead();
 
       vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
         ok: true,
@@ -213,8 +279,8 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
           data: {
             ...mockCerradoDeclaration,
             medios: [
-              { medio: 'efectivo', etiqueta: 'Efectivo', esperado: null, declarado: 185.0, diferencia: null },
-              { medio: 'credito', etiqueta: 'Tarjeta de crédito', esperado: 486.37, declarado: 486.37, diferencia: 0 },
+              { ...MEDIOS_CIEGOS[0], declarado: 185.0, diferencia: null },
+              { ...MEDIOS_SIN_LISTA[1], esperado: 486.37, declarado: 486.37, diferencia: 0 },
             ],
           },
         },
@@ -234,92 +300,45 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
   });
 
-  describe('CashDeclarationForm - conteo a ciegas (Brief 70p)', () => {
-    it('no muestra lo esperado ni las diferencias aunque el motor viejo las envíe', () => {
+  describe('CashDeclarationForm - un campo por medio (Brief 72p_fix)', () => {
+    it('pinta un campo por cada medio del grupo, más Efectivo contado y Propinas', () => {
       const { container } = render(
-        <CashDeclarationForm
-          declaration={mockBorradorDeclaration}
-          fecha="hoy"
-          onSuccess={vi.fn()}
-        />
+        <CashDeclarationForm declaration={mockBorradorDeclaration} fecha="hoy" onSuccess={vi.fn()} />
       );
 
-      // El borrador trae esperado (185.00 y 486.37); el jefe escribe encima de eso.
-      const cashInput = screen.getByLabelText(/Efectivo contado/i);
-      const cardInput = screen.getByLabelText(/Tarjeta de crédito/i);
-      fireEvent.change(cashInput, { target: { value: '190.00' } });
-      fireEvent.change(cardInput, { target: { value: '480.37' } });
+      // Los 9 medios individuales del motor (3 tarjetas, 3 transferencias, 3 decoración)
+      for (const medio of MEDIOS_INDIVIDUALES) {
+        expect(container.querySelector(`#medio_${medio}`)).toBeInTheDocument();
+      }
+      expect(screen.getByLabelText('Crédito')).toBeInTheDocument();
+      expect(screen.getByLabelText('Débito')).toBeInTheDocument();
+      expect(screen.getByLabelText('Diners')).toBeInTheDocument();
+      expect(screen.getByLabelText('Pichincha')).toBeInTheDocument();
+      expect(screen.getByLabelText('De Una')).toBeInTheDocument();
+      expect(screen.getByLabelText('Internacional')).toBeInTheDocument();
+      expect(screen.getByLabelText('En efectivo')).toBeInTheDocument();
+      expect(screen.getByLabelText('Con tarjeta')).toBeInTheDocument();
+      expect(screen.getByLabelText('Por transferencia')).toBeInTheDocument();
 
-      expect(container.textContent).not.toMatch(/Esperado/i);
-      expect(container.textContent).not.toMatch(/Dif/i);
-      expect(container.textContent).not.toMatch(/Diferencia/i);
-      expect(container.textContent).not.toMatch(/185/);
-      expect(container.textContent).not.toMatch(/486/);
-      expect(cashInput.value).toBe('190.00');
-      expect(cardInput.value).toBe('480.37');
-    });
-
-    it('deja el campo vacío si lo declarado llega del conteo del cajero', () => {
-      const borradorConConteoCajero = {
-        ...mockBorradorDeclaration,
-        declared_by: null,
-        medios: [
-          { medio: 'efectivo', etiqueta: 'Efectivo', esperado: 185.0, declarado: 185.0, diferencia: 0 },
-          { medio: 'credito', etiqueta: 'Tarjeta de crédito', esperado: 486.37, declarado: 486.37, diferencia: 0 },
-        ],
-      };
-
-      render(
-        <CashDeclarationForm
-          declaration={borradorConConteoCajero}
-          fecha="hoy"
-          onSuccess={vi.fn()}
-        />
-      );
-
-      expect(screen.getByLabelText(/Efectivo contado/i).value).toBe('');
-      expect(screen.getByLabelText(/Tarjeta de crédito/i).value).toBe('');
-    });
-  });
-
-  describe('CashDeclarationForm - payload nuevo del motor (a_ciegas)', () => {
-    const mockCiegasDeclaration = {
-      fecha: '2026-11-02',
-      estado: 'borrador',
-      head_declaration: true,
-      a_ciegas: true,
-      recount_count: 0,
-      declared_by: null,
-      propinas: null,
-      total_vendido: null,
-      medios: [
-        { medio: 'efectivo', etiqueta: 'efectivo', esperado: null, declarado: null, diferencia: null },
-        { medio: 'tarjetas', etiqueta: 'tarjetas', esperado: null, declarado: null, diferencia: null },
-        { medio: 'transferencias', etiqueta: 'transferencias', esperado: null, declarado: null, diferencia: null },
-        { medio: 'decoracion', etiqueta: 'decoración', esperado: null, declarado: null, diferencia: null },
-      ],
-    };
-
-    it('muestra los cinco apartados sin Pedidos Ya y la línea de ayuda, sin ningún monto', () => {
-      const { container } = render(
-        <CashDeclarationForm
-          declaration={mockCiegasDeclaration}
-          fecha="hoy"
-          onSuccess={vi.fn()}
-        />
-      );
-
+      // El efectivo y las propinas siguen siendo un solo campo cada uno
       expect(screen.getByLabelText(/Efectivo contado/i)).toBeInTheDocument();
-      expect(screen.getByLabelText('tarjetas')).toBeInTheDocument();
-      expect(screen.getByLabelText('transferencias')).toBeInTheDocument();
-      expect(screen.getByLabelText('Decoración')).toBeInTheDocument();
       expect(screen.getByLabelText('Propinas')).toBeInTheDocument();
-      expect(screen.queryByText(/Pedidos Ya/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/^Escribe lo que contaste\./)).toBeInTheDocument();
-      expect(container.textContent).not.toMatch(/USD/);
+      expect(container.querySelectorAll('input')).toHaveLength(11);
+
+      // Los grupos solo titulan el bloque; Decoración conserva su ayuda
+      expect(screen.getByText('tarjetas')).toBeInTheDocument();
+      expect(screen.getByText('transferencias')).toBeInTheDocument();
+      expect(screen.getByText('Decoración')).toBeInTheDocument();
+      expect(screen.getByText('Lo cobrado por decoración (efectivo, tarjeta y transferencia)')).toBeInTheDocument();
+
+      // Ningún nombre de grupo es un campo del formulario
+      expect(screen.queryByLabelText('tarjetas')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('transferencias')).not.toBeInTheDocument();
+      expect(container.querySelector('#medio_tarjetas')).not.toBeInTheDocument();
+      expect(container.querySelector('#medio_decoracion')).not.toBeInTheDocument();
     });
 
-    it('envía los grupos más propinas y completa con 0 los medios que se dejan vacíos', async () => {
+    it('manda los 9 medios individuales con 0.00 en los vacíos y ningún nombre de grupo', async () => {
       const submitSpy = vi.spyOn(cashCloseClient, 'submitDeclaration').mockResolvedValue({
         ok: true,
         status: 200,
@@ -327,15 +346,13 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       });
 
       render(
-        <CashDeclarationForm
-          declaration={mockCiegasDeclaration}
-          fecha="hoy"
-          onSuccess={vi.fn()}
-        />
+        <CashDeclarationForm declaration={mockBorradorDeclaration} fecha="hoy" onSuccess={vi.fn()} />
       );
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '200.00' } });
-      fireEvent.change(screen.getByLabelText('tarjetas'), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Crédito'), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Pichincha'), { target: { value: '24.50' } });
+      fireEvent.change(screen.getByLabelText('Por transferencia'), { target: { value: '12' } });
       fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '18.50' } });
       fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
 
@@ -344,12 +361,173 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
           efectivo_contado: '200.00',
           propinas: '18.50',
           medios: [
-            { medio: 'tarjetas', monto: '486.37' },
-            { medio: 'transferencias', monto: '0.00' },
-            { medio: 'decoracion', monto: '0.00' },
+            { medio: 'credito', monto: '486.37' },
+            { medio: 'debito', monto: '0.00' },
+            { medio: 'diners', monto: '0.00' },
+            { medio: 'pichincha', monto: '24.50' },
+            { medio: 'de_una', monto: '0.00' },
+            { medio: 'internacional', monto: '0.00' },
+            { medio: 'decoracion_efectivo', monto: '0.00' },
+            { medio: 'decoracion_tarjeta', monto: '0.00' },
+            { medio: 'decoracion_transferencia', monto: '12' },
           ],
         });
       });
+
+      const enviados = submitSpy.mock.calls[0][1].medios.map((m) => m.medio);
+      expect(enviados).toHaveLength(9);
+      expect(enviados).not.toContain('tarjetas');
+      expect(enviados).not.toContain('transferencias');
+      expect(enviados).not.toContain('decoracion');
+    });
+
+    it('avisa de actualizar Ualdo y deshabilita Enviar si el motor no manda la lista', async () => {
+      const submitSpy = vi.spyOn(cashCloseClient, 'submitDeclaration').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: { data: { estado: 'cerrado' } },
+      });
+
+      const { container } = render(
+        <CashDeclarationForm
+          declaration={{ ...mockBorradorDeclaration, medios: MEDIOS_SIN_LISTA }}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText('Actualiza Ualdo para declarar este cierre.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Enviar cierre' })).toBeDisabled();
+
+      // No pinta campos por grupo ni medios inventados
+      expect(screen.queryByLabelText('tarjetas')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('transferencias')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Crédito')).not.toBeInTheDocument();
+      expect(container.querySelectorAll('input')).toHaveLength(2);
+
+      fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '200.00' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
+      await waitFor(() => expect(submitSpy).not.toHaveBeenCalled());
+    });
+
+    it('toma el valor inicial de medio.declarado solo si el jefe ya declaró', () => {
+      const conDeclarados = conMontos({
+        efectivo: 185.0,
+        tarjetas: 486.37,
+        credito: 486.37,
+        transferencias: 24.5,
+        pichincha: 24.5,
+        decoracion: 30.75,
+        decoracion_efectivo: 30.75,
+      });
+
+      // declared_by vacío: lo que llega es el conteo del cajero, no lo del jefe
+      const primero = render(
+        <CashDeclarationForm
+          declaration={{ ...mockBorradorDeclaration, medios: conDeclarados }}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      expect(screen.getByLabelText(/Efectivo contado/i).value).toBe('');
+      expect(screen.getByLabelText('Crédito').value).toBe('');
+      expect(screen.getByLabelText('Pichincha').value).toBe('');
+      expect(screen.getByLabelText('En efectivo').value).toBe('');
+      expect(screen.getByLabelText('Propinas').value).toBe('');
+
+      primero.unmount();
+
+      // El jefe ya declaró: cada campo arranca con lo que él envió
+      render(
+        <CashDeclarationForm
+          declaration={{ ...mockBorradorDeclaration, declared_by: 'Carlos', propinas: 15.0, medios: conDeclarados }}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      expect(screen.getByLabelText(/Efectivo contado/i).value).toBe('185');
+      expect(screen.getByLabelText('Crédito').value).toBe('486.37');
+      expect(screen.getByLabelText('Diners').value).toBe('');
+      expect(screen.getByLabelText('Pichincha').value).toBe('24.5');
+      expect(screen.getByLabelText('En efectivo').value).toBe('30.75');
+      expect(screen.getByLabelText('Por transferencia').value).toBe('');
+      expect(screen.getByLabelText('Propinas').value).toBe('15');
+    });
+  });
+
+  describe('CashDeclarationForm - conteo a ciegas (Brief 70p)', () => {
+    it('no muestra lo esperado ni las diferencias aunque el motor viejo las envíe', () => {
+      const conEsperado = conMontos({
+        efectivo: 185.0,
+        tarjetas: 486.37,
+        credito: 486.37,
+        transferencias: 24.5,
+        pichincha: 24.5,
+        decoracion: 30.75,
+        decoracion_efectivo: 30.75,
+      });
+
+      const { container } = render(
+        <CashDeclarationForm
+          declaration={{ ...mockBorradorDeclaration, medios: conEsperado }}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      // El borrador trae esperado (185.00 y 486.37); el jefe escribe encima de eso.
+      const cashInput = screen.getByLabelText(/Efectivo contado/i);
+      const creditInput = screen.getByLabelText('Crédito');
+      fireEvent.change(cashInput, { target: { value: '190.00' } });
+      fireEvent.change(creditInput, { target: { value: '480.37' } });
+
+      expect(container.textContent).not.toMatch(/Esperado/i);
+      expect(container.textContent).not.toMatch(/Dif/i);
+      expect(container.textContent).not.toMatch(/Diferencia/i);
+      expect(container.textContent).not.toMatch(/185/);
+      expect(container.textContent).not.toMatch(/486/);
+      expect(container.textContent).not.toMatch(/30\.75/);
+      expect(cashInput.value).toBe('190.00');
+      expect(creditInput.value).toBe('480.37');
+    });
+
+    it('deja el campo vacío si lo declarado llega del conteo del cajero', () => {
+      const conConteoCajero = conMontos({ efectivo: 185.0, tarjetas: 486.37, credito: 486.37 });
+
+      render(
+        <CashDeclarationForm
+          declaration={{ ...mockBorradorDeclaration, declared_by: null, medios: conConteoCajero }}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      expect(screen.getByLabelText(/Efectivo contado/i).value).toBe('');
+      expect(screen.getByLabelText('Crédito').value).toBe('');
+      expect(screen.getByLabelText('Por transferencia').value).toBe('');
+    });
+  });
+
+  describe('CashDeclarationForm - apartados del Libro (Brief 72p)', () => {
+    it('muestra los apartados sin Pedidos Ya y la línea de ayuda, sin ningún monto', () => {
+      const { container } = render(
+        <CashDeclarationForm
+          declaration={mockBorradorDeclaration}
+          fecha="hoy"
+          onSuccess={vi.fn()}
+        />
+      );
+
+      expect(screen.getByLabelText(/Efectivo contado/i)).toBeInTheDocument();
+      expect(screen.getByText('tarjetas')).toBeInTheDocument();
+      expect(screen.getByText('transferencias')).toBeInTheDocument();
+      expect(screen.getByText('Decoración')).toBeInTheDocument();
+      expect(screen.getByLabelText('Propinas')).toBeInTheDocument();
+      expect(screen.queryByText(/Pedidos Ya/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Escribe lo que contaste\./)).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/USD/);
     });
   });
 
@@ -371,7 +549,7 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       );
 
       fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '185.00' } });
-      fireEvent.change(screen.getByLabelText(/Tarjeta de crédito/i), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Crédito'), { target: { value: '486.37' } });
       fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '0' } });
 
       fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
@@ -380,7 +558,17 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
         expect(submitSpy).toHaveBeenCalledWith('hoy', {
           efectivo_contado: '185.00',
           propinas: '0',
-          medios: [{ medio: 'credito', monto: '486.37' }],
+          medios: [
+            { medio: 'credito', monto: '486.37' },
+            { medio: 'debito', monto: '0.00' },
+            { medio: 'diners', monto: '0.00' },
+            { medio: 'pichincha', monto: '0.00' },
+            { medio: 'de_una', monto: '0.00' },
+            { medio: 'internacional', monto: '0.00' },
+            { medio: 'decoracion_efectivo', monto: '0.00' },
+            { medio: 'decoracion_tarjeta', monto: '0.00' },
+            { medio: 'decoracion_transferencia', monto: '0.00' },
+          ],
         });
         expect(onSuccess).toHaveBeenCalledWith('Cierre enviado. Cuadró.');
       });
@@ -464,7 +652,17 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
         expect(submitSpy).toHaveBeenCalledWith('hoy', {
           efectivo_contado: '175.00',
           propinas: '0',
-          medios: [{ medio: 'credito', monto: '0.00' }],
+          medios: [
+            { medio: 'credito', monto: '0.00' },
+            { medio: 'debito', monto: '0.00' },
+            { medio: 'diners', monto: '0.00' },
+            { medio: 'pichincha', monto: '0.00' },
+            { medio: 'de_una', monto: '0.00' },
+            { medio: 'internacional', monto: '0.00' },
+            { medio: 'decoracion_efectivo', monto: '0.00' },
+            { medio: 'decoracion_tarjeta', monto: '0.00' },
+            { medio: 'decoracion_transferencia', monto: '0.00' },
+          ],
           difference_cause: 'otro',
           difference_explanation: 'Cliente salió sin pagar la cuenta 14.',
         });

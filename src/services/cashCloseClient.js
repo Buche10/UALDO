@@ -38,6 +38,20 @@ export const DIFFERENCE_CAUSE_LABELS = Object.freeze({
 export const RECOUNT_MESSAGE = 'Lo que contaste no coincide con lo vendido en RunFood. '
   + 'Vuelve a contar todo (efectivo, vouchers y transferencias) y envía de nuevo.';
 
+// Brief 72p_fix: el PUT de la declaración solo acepta medios individuales. Los nombres
+// de grupo (tarjetas, transferencias, decoracion) nunca pueden viajar como medio.
+export const HEAD_DECLARABLE_MEDIA = Object.freeze([
+  'credito',
+  'debito',
+  'diners',
+  'pichincha',
+  'de_una',
+  'internacional',
+  'decoracion_efectivo',
+  'decoracion_tarjeta',
+  'decoracion_transferencia',
+]);
+
 /**
  * Valida si una fecha tiene formato YYYY-MM-DD y corresponde a un día de calendario real.
  *
@@ -335,8 +349,22 @@ export async function submitDeclaration(fecha, data = {}) {
   if (Array.isArray(data?.medios)) {
     const cleanMedios = [];
     for (const m of data.medios) {
+      if (!m || typeof m.medio !== 'string') {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Cada medio de pago debe incluir un identificador y un monto válido.'
+        };
+      }
+      if (!HEAD_DECLARABLE_MEDIA.includes(m.medio)) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Medio de pago no válido.'
+        };
+      }
       const normalizedMonto = normalizeAmount(m?.monto);
-      if (!m || typeof m.medio !== 'string' || normalizedMonto === null) {
+      if (normalizedMonto === null) {
         return {
           ok: false,
           status: 400,
@@ -592,8 +620,8 @@ export async function voidCashOutflow(id, motivo) {
   }
 
   const cleanMotivo = typeof motivo === 'string' ? motivo.trim() : '';
-  if (!cleanMotivo || cleanMotivo.length > 200) {
-    return { ok: false, status: 400, error: 'El motivo de anulación es obligatorio (hasta 200 caracteres).' };
+  if (cleanMotivo.length < 3 || cleanMotivo.length > 200) {
+    return { ok: false, status: 400, error: 'El motivo de anulación debe tener entre 3 y 200 caracteres.' };
   }
 
   return request(`/restaurant/cash-movements/${parsedId}/anular`, {
