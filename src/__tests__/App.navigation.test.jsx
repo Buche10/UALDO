@@ -17,6 +17,7 @@ const owner = {
 };
 
 const mockAuthenticated = (user = owner) => {
+  localStorage.setItem('ualdo_user', JSON.stringify(user));
   vi.spyOn(auth, 'isAuthenticated').mockReturnValue(true);
   vi.spyOn(auth, 'getUser').mockReturnValue(user);
   vi.spyOn(auth, 'fetchMe').mockResolvedValue(user);

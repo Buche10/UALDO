@@ -7,13 +7,14 @@ import SettingsView from './components/SettingsView';
 import LoginView from './components/LoginView';
 import ChangePasswordView from './components/ChangePasswordView';
 import KitchenMeatView from './components/kitchenMeat/KitchenMeatView';
+import CashDeclarationView from './components/cashclose/declaration/CashDeclarationView';
 import NotificationsPanel from './components/notifications/NotificationsPanel';
 
 import { getSettings, saveSettings } from './services/storage';
 import { getRegisteredApps, saveRegisteredApps } from './services/appEcosystem';
 import { isAuthenticated, fetchMe, getUser, logout } from './services/auth';
 import { UNAUTHORIZED_SESSION_MESSAGE, PASSWORD_CHANGE_REQUIRED_EVENT } from './services/apiClient';
-import { can, canOpenMoreMenu, ABILITIES } from './services/permissions';
+import { canOpenCashTab, canOpenMeatTab, canOpenMoreMenu } from './services/permissions';
 import { useUnreadCount } from './hooks/useUnreadCount';
 
 export default function App() {
@@ -116,9 +117,9 @@ export default function App() {
     }
   };
 
-  // Pestaña Carnes (Brief 67p): si el usuario pierde meat.kitchen.view mientras
+  // Pestaña Carnes (Brief 67p / 73p): si el usuario pierde el permiso mientras
   // la tiene abierta, vuelve a Ualdo para no dejar la pestaña vacía.
-  const canViewMeat = can(user, ABILITIES.MEAT_KITCHEN_VIEW);
+  const canViewMeat = canOpenMeatTab(user);
 
   useEffect(() => {
     if (activeTab === 'carnes' && !canViewMeat) {
@@ -126,7 +127,17 @@ export default function App() {
     }
   }, [activeTab, canViewMeat]);
 
-  // Pestaña Más (Brief 69p): el personal de base trabaja solo con el chat. Si
+  // Pestaña Caja (Brief 73p): solo para el jefe de salón; si pierde el permiso
+  // con la pestaña abierta, vuelve a Ualdo.
+  const canOpenCash = canOpenCashTab(user);
+
+  useEffect(() => {
+    if (activeTab === 'caja' && !canOpenCash) {
+      setActiveTab('ualdo');
+    }
+  }, [activeTab, canOpenCash]);
+
+  // Pestaña Más (Brief 69p / 73p): solo la ven dueña y administración. Si
   // queda en Más (por ejemplo, cambia de cargo con la pestaña abierta), vuelve a
   // Ualdo y se descartan la subvista y los parámetros.
   const canOpenMore = canOpenMoreMenu(user);
@@ -249,6 +260,11 @@ export default function App() {
             user={user}
             initialDate={negociosParams?.fecha}
           />
+        )}
+
+        {/* Pestaña Caja: cierre de caja del jefe de salón (Brief 73p) */}
+        {activeTab === 'caja' && canOpenCash && (
+          <CashDeclarationView />
         )}
 
         {/* Pestaña 3: Ajustes (Perfil, Tema, Acerca de & Avanzado) */}

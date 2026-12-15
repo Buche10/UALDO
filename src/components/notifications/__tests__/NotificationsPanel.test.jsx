@@ -32,6 +32,7 @@ describe('NotificationsPanel component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.setItem('ualdo_user', JSON.stringify({ id: 1, capabilities: { is_owner: true, role: 'owner' } }));
   });
 
   it('renders notification list and safely treats HTML tags as plain text without execution', async () => {

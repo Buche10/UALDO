@@ -1,28 +1,31 @@
 import React from 'react';
-import { Beef, LayoutGrid, Settings, Sparkles } from 'lucide-react';
-import { ABILITIES, can, canOpenMoreMenu } from '../services/permissions';
+import { Beef, LayoutGrid, Settings, Sparkles, Wallet } from 'lucide-react';
+import { canOpenCashTab, canOpenMeatTab, canOpenMoreMenu } from '../services/permissions';
 
 const BASE_TABS = [
   { id: 'ualdo', label: 'Ualdo', icon: Sparkles },
 ];
 
 const MEAT_TAB = { id: 'carnes', label: 'Carnes', icon: Beef };
+const CASH_TAB = { id: 'caja', label: 'Caja', icon: Wallet };
 const MORE_TAB = { id: 'mas', label: 'Más', icon: LayoutGrid };
 const SETTINGS_TAB = { id: 'settings', label: 'Ajustes', icon: Settings };
 
 /**
- * Pestañas de la barra inferior según el usuario (Brief 67p / 69p).
- * "Carnes" va entre "Ualdo" y "Más" y solo aparece con meat.kitchen.view.
- * El personal de base (kitchen_staff, lounge_staff y staff) trabaja solo con el
- * chat de Ualdo: ve Ualdo, Carnes si tiene el permiso y Ajustes; no ve "Más".
- * El resto ve la barra completa de hoy.
+ * Pestañas de la barra inferior según el usuario (Brief 67p / 69p / 73p).
+ * Orden: Ualdo, Carnes (si canOpenMeatTab), Caja (si canOpenCashTab),
+ * Más (si canOpenMoreMenu) y Ajustes.
  * Función pura: recibe el usuario y no lee almacenamiento.
  */
 export function buildTabs(user) {
   const tabs = [...BASE_TABS];
 
-  if (can(user, ABILITIES.MEAT_KITCHEN_VIEW)) {
+  if (canOpenMeatTab(user)) {
     tabs.push(MEAT_TAB);
+  }
+
+  if (canOpenCashTab(user)) {
+    tabs.push(CASH_TAB);
   }
 
   if (canOpenMoreMenu(user)) {

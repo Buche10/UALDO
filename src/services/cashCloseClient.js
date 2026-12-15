@@ -1,4 +1,5 @@
 import { request } from './apiClient';
+import { todayDateString, daysAgoDateString } from './dateStrings';
 import { normalizeAmount } from './money';
 
 const DECLARATION_ALIASES = new Set(['hoy', 'ayer', 'today', 'yesterday']);
@@ -628,4 +629,78 @@ export async function voidCashOutflow(id, motivo) {
     method: 'POST',
     body: { motivo: cleanMotivo }
   });
+}
+
+function toFiniteNumberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function normalizePettyCashMovement(item) {
+  if (!item || typeof item !== 'object') return null;
+  const monto = Number(item.monto);
+  return {
+    id: item.id,
+    tipo: item.tipo === 'ingreso' ? 'ingreso' : 'egreso',
+    detalle: typeof item.detalle === 'string' ? item.detalle : '',
+    monto: Number.isFinite(monto) ? monto : 0,
+    registrado_por: typeof item.registrado_por === 'string' ? item.registrado_por : '',
+    hora: typeof item.hora === 'string' ? item.hora : '',
+    es_mio: Boolean(item.es_mio),
+  };
+}
+
+/**
+ * Consulta el resumen del día de caja chica (Brief 74p).
+ *
+ * @param {string} fecha 'hoy', 'ayer' o AAAA-MM-DD
+ */
+export async function getPettyCashDay(fecha = 'hoy') {
+  if (!isValidDeclarationDate(fecha)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Fecha inválida. Debe ser hoy, ayer o tener formato AAAA-MM-DD.',
+    };
+  }
+
+  const resolvedDate = fecha === 'hoy'
+    ? todayDateString()
+    : (fecha === 'ayer' ? daysAgoDateString(1) : fecha);
+
+  const res = await request(`/restaurant/petty-cash/day?date=${encodeURIComponent(resolvedDate)}`);
+  if (!res.ok) {
+    return res;
+  }
+
+  const raw = res.data?.data ?? res.data;
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    Array.isArray(raw) ||
+    typeof raw.configurado !== 'boolean' ||
+    !Array.isArray(raw.movimientos)
+  ) {
+    return {
+      ok: false,
+      status: res.status || 500,
+      error: 'No se pudo leer la caja chica.',
+    };
+  }
+
+  return {
+    ok: true,
+    status: res.status || 200,
+    data: {
+      fecha: typeof raw.fecha === 'string' ? raw.fecha : resolvedDate,
+      configurado: raw.configurado,
+      saldoAnterior: raw.configurado ? toFiniteNumberOrNull(raw.saldo_anterior) : null,
+      ingresos: raw.configurado ? toFiniteNumberOrNull(raw.ingresos) : null,
+      egresos: raw.configurado ? toFiniteNumberOrNull(raw.egresos) : null,
+      saldo: raw.configurado ? toFiniteNumberOrNull(raw.saldo) : null,
+      movimientos: raw.movimientos.map(normalizePettyCashMovement).filter(Boolean),
+      mensaje: typeof raw.mensaje === 'string' ? raw.mensaje : '',
+    },
+  };
 }

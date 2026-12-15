@@ -8,6 +8,9 @@ import {
   canAny,
   isFrontlineEmployee,
   canOpenMoreMenu,
+  canOpenCashTab,
+  canOpenMeatTab,
+  canSeeMeatControl,
   roleLabel,
   userArea,
 } from '../permissions';
@@ -15,7 +18,7 @@ import {
 describe('permissions service (Brief 30p)', () => {
   it('contiene los permisos congelados del Brief 30, los de planillas del Brief 48p, los de carnes del Brief 67p, los de ingresos del Brief 63p y la planilla del Brief 76', () => {
     expect(Object.isFrozen(ABILITIES)).toBe(true);
-    expect(Object.keys(ABILITIES)).toHaveLength(44);
+    expect(Object.keys(ABILITIES)).toHaveLength(45);
     expect(ABILITIES.INVENTORY_INGRESOS_REGISTER).toBe('inventory.ingresos.register');
     expect(ABILITIES.INVENTORY_INGRESOS_APPROVE).toBe('inventory.ingresos.approve');
     expect(ABILITIES.TEAM_MANAGE).toBe('team.manage');
@@ -189,12 +192,40 @@ describe('isFrontlineEmployee y canOpenMoreMenu (Brief 69p)', () => {
     expect(isFrontlineEmployee(null)).toBe(false);
   });
 
-  it('canOpenMoreMenu es lo contrario de ser personal de base', () => {
-    const staff = withRole(ROLES.LOUNGE_STAFF);
-    const head = withRole(ROLES.LOUNGE_HEAD);
+  it('canOpenMoreMenu solo es true para dueño y administración (Brief 73p)', () => {
+    expect(canOpenMoreMenu({ id: 1, capabilities: { is_owner: true, role: ROLES.STAFF } })).toBe(true);
+    expect(canOpenMoreMenu(withRole(ROLES.OWNER))).toBe(true);
+    expect(canOpenMoreMenu(withRole(ROLES.ADMIN))).toBe(true);
+    expect(canOpenMoreMenu({ id: 1, role: ROLES.ADMIN })).toBe(true);
 
-    expect(canOpenMoreMenu(staff)).toBe(false);
-    expect(canOpenMoreMenu(head)).toBe(true);
-    expect(canOpenMoreMenu(null)).toBe(true);
+    for (const role of [ROLES.KITCHEN_HEAD, ROLES.LOUNGE_HEAD, ROLES.KITCHEN_STAFF, ROLES.LOUNGE_STAFF, ROLES.STAFF, 'unknown']) {
+      expect(canOpenMoreMenu(withRole(role))).toBe(false);
+    }
+    expect(canOpenMoreMenu(null)).toBe(false);
+  });
+
+  it('canOpenCashTab solo es true para lounge_head con cash.register y sin cash.review (Brief 73p)', () => {
+    expect(canOpenCashTab({ id: 1, capabilities: { role: ROLES.LOUNGE_HEAD, abilities: [ABILITIES.CASH_REGISTER] } })).toBe(true);
+    expect(canOpenCashTab({ id: 1, capabilities: { role: ROLES.LOUNGE_HEAD, abilities: [ABILITIES.CASH_REGISTER, ABILITIES.CASH_REVIEW] } })).toBe(false);
+    expect(canOpenCashTab({ id: 1, capabilities: { role: ROLES.LOUNGE_HEAD, abilities: [] } })).toBe(false);
+    expect(canOpenCashTab({ id: 1, capabilities: { is_owner: true, role: ROLES.OWNER, abilities: [ABILITIES.CASH_REGISTER, ABILITIES.CASH_REVIEW] } })).toBe(false);
+    expect(canOpenCashTab({ id: 1, capabilities: { role: ROLES.KITCHEN_HEAD, abilities: [ABILITIES.CASH_REGISTER] } })).toBe(false);
+    expect(canOpenCashTab({ id: 1, capabilities: { role: ROLES.LOUNGE_STAFF, abilities: [ABILITIES.CASH_REGISTER] } })).toBe(false);
+    expect(canOpenCashTab(null)).toBe(false);
+  });
+
+  it('canOpenMeatTab y canSeeMeatControl evalúan cada permiso de carnes (Brief 73p)', () => {
+    const withAbilities = (abilities) => ({ id: 1, capabilities: { role: ROLES.LOUNGE_STAFF, abilities } });
+
+    expect(canOpenMeatTab(withAbilities([ABILITIES.MEAT_SHEET_FILL]))).toBe(true);
+    expect(canOpenMeatTab(withAbilities([ABILITIES.MEAT_KITCHEN_EXPECTED]))).toBe(true);
+    expect(canOpenMeatTab(withAbilities([ABILITIES.MEAT_INVENTORY_VIEW]))).toBe(true);
+    expect(canOpenMeatTab(withAbilities([ABILITIES.MEAT_KITCHEN_VIEW]))).toBe(false);
+    expect(canOpenMeatTab(null)).toBe(false);
+
+    expect(canSeeMeatControl(withAbilities([ABILITIES.MEAT_KITCHEN_EXPECTED]))).toBe(true);
+    expect(canSeeMeatControl(withAbilities([ABILITIES.MEAT_INVENTORY_VIEW]))).toBe(true);
+    expect(canSeeMeatControl(withAbilities([ABILITIES.MEAT_SHEET_FILL]))).toBe(false);
+    expect(canSeeMeatControl(null)).toBe(false);
   });
 });

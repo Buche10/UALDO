@@ -1,4 +1,4 @@
-import { can, ABILITIES, isFrontlineEmployee } from './permissions';
+import { can, ABILITIES, canOpenCashTab, canOpenMeatTab, canOpenMoreMenu } from './permissions';
 import { getStoredUser } from './apiClient';
 import { todayDateString } from './dateStrings';
 import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
@@ -27,9 +27,10 @@ import { isValidIsoDate } from '../components/kitchenMeat/kitchenMeatHelpers';
  * - 'ingresos': pestaña Más, subvista Ingresos; con `params.id` abre el detalle
  *   de ese ingreso y con `params.fecha` filtra "Por aprobar" (Brief 63p).
  *
- * Brief 69p: el personal de base (kitchen_staff, lounge_staff y staff) no tiene
- * la pestaña "Más" en la PWA. Para ellos, cualquier pantalla de esta lista que
- * lleve a "Más" abre el chat de Ualdo. Los demás cargos no cambian.
+ * Brief 73p: solo la dueña y la administración tienen la pestaña "Más". Para
+ * los demás cargos, cualquier pantalla que lleve a "Más" abre el chat de Ualdo,
+ * salvo 'cierre_caja' que lleva al jefe de salón a la pestaña 'caja'.
+ * 'carnes_cocina' abre Carnes solo si el usuario tiene acceso a Carnes.
  */
 export const ALLOWED_SCREENS = new Set([
   'inventario',
@@ -219,8 +220,9 @@ const resolveScreenRoute = (action, explicitParams = {}, userContext = null) => 
 /**
  * Resuelve el destino de navegación interna para la PWA a partir de una acción
  * de aviso. Devuelve null si la pantalla no está en la lista blanca.
- * Brief 69p: si el usuario es personal de base y el destino es la pestaña
- * "Más", abre el chat de Ualdo sin subvista ni parámetros.
+ * Brief 73p: si el usuario no puede abrir "Más", 'cierre_caja' abre 'caja' para
+ * el jefe de salón y todo lo demás abre el chat de Ualdo. Si el destino es
+ * 'carnes' sin permiso, también abre el chat.
  *
  * @param {Object} action { screen, params }
  * @param {Object} explicitParams
@@ -229,13 +231,31 @@ const resolveScreenRoute = (action, explicitParams = {}, userContext = null) => 
  */
 export const resolveNotificationRoute = (action, explicitParams = {}, userContext = null) => {
   const route = resolveScreenRoute(action, explicitParams, userContext);
-  if (!route || route.tab !== 'mas') {
-    return route;
+  if (!route) {
+    return null;
   }
 
-  if (isFrontlineEmployee(userContext || getStoredUser())) {
+  const activeUser = userContext || getStoredUser();
+
+  if (route.tab === 'carnes' && !canOpenMeatTab(activeUser)) {
     return { tab: 'ualdo', params: {} };
   }
 
-  return route;
+  if (route.tab !== 'mas') {
+    return route;
+  }
+
+  if (canOpenMoreMenu(activeUser)) {
+    return route;
+  }
+
+  const screen = typeof action === 'string'
+    ? action.trim().toLowerCase()
+    : (typeof action?.screen === 'string' ? action.screen.trim().toLowerCase() : '');
+
+  if (screen === 'cierre_caja' && canOpenCashTab(activeUser)) {
+    return { tab: 'caja', params: route.params || {} };
+  }
+
+  return { tab: 'ualdo', params: {} };
 };

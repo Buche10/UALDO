@@ -19,6 +19,7 @@ import {
   normalizeOutflows,
   createCashOutflow,
   voidCashOutflow,
+  getPettyCashDay,
   getCashCloseSettings,
   updateCashCloseSettings,
 } from '../cashCloseClient';
@@ -636,6 +637,87 @@ describe('cashCloseClient', () => {
           escalation_time: '11:30',
         },
       });
+    });
+  });
+
+  describe('getPettyCashDay (Brief 74p)', () => {
+    it('valida la fecha antes de llamar al motor', async () => {
+      const requestSpy = vi.spyOn(apiClient, 'request');
+
+      const bad = await getPettyCashDay('15/12/2026');
+      expect(bad.ok).toBe(false);
+      expect(bad.status).toBe(400);
+      expect(requestSpy).not.toHaveBeenCalled();
+    });
+
+    it('normaliza la respuesta configurada del motor', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: {
+          data: {
+            fecha: '2026-12-15',
+            configurado: true,
+            saldo_anterior: 120.5,
+            ingresos: 50,
+            egresos: 32.75,
+            saldo: 137.75,
+            movimientos: [
+              { id: 9, tipo: 'egreso', detalle: 'Gas', monto: 12, registrado_por: 'Daniel', hora: '14:05', es_mio: true },
+            ],
+          },
+        },
+      });
+
+      const res = await getPettyCashDay('2026-12-15');
+      expect(res.ok).toBe(true);
+      expect(res.data).toEqual({
+        fecha: '2026-12-15',
+        configurado: true,
+        saldoAnterior: 120.5,
+        ingresos: 50,
+        egresos: 32.75,
+        saldo: 137.75,
+        movimientos: [
+          { id: 9, tipo: 'egreso', detalle: 'Gas', monto: 12, registrado_por: 'Daniel', hora: '14:05', es_mio: true },
+        ],
+        mensaje: '',
+      });
+    });
+
+    it('maneja configurado false y una respuesta inválida', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: {
+          data: {
+            fecha: '2026-12-15',
+            configurado: false,
+            saldo_anterior: null,
+            ingresos: null,
+            egresos: null,
+            saldo: null,
+            movimientos: [],
+            mensaje: 'La dueña todavía no cargó el saldo inicial de caja chica.',
+          },
+        },
+      });
+
+      const unconfigured = await getPettyCashDay('hoy');
+      expect(unconfigured.ok).toBe(true);
+      expect(unconfigured.data.configurado).toBe(false);
+      expect(unconfigured.data.saldo).toBeNull();
+      expect(unconfigured.data.mensaje).toBe('La dueña todavía no cargó el saldo inicial de caja chica.');
+
+      vi.spyOn(apiClient, 'request').mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { data: { inesperado: true } },
+      });
+
+      const invalid = await getPettyCashDay('hoy');
+      expect(invalid.ok).toBe(false);
+      expect(invalid.error).toBe('No se pudo leer la caja chica.');
     });
   });
 });

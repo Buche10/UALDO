@@ -688,4 +688,87 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       });
     });
   });
+
+  describe('Caja chica en CashDeclarationView (Brief 74p)', () => {
+    it('con el cierre sin llegar (404) muestra el aviso de RunFood y el panel de caja chica con sus botones', async () => {
+      asHead();
+
+      vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
+        ok: false,
+        status: 404,
+        notReady: true,
+      });
+      vi.spyOn(cashCloseClient, 'getPettyCashDay').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: {
+          fecha: '2026-12-15',
+          configurado: true,
+          saldoAnterior: 100,
+          ingresos: 0,
+          egresos: 15,
+          saldo: 85,
+          movimientos: [],
+          mensaje: '',
+        },
+      });
+
+      render(<CashDeclarationView />);
+
+      expect(await screen.findByText(/La caja de este día todavía no llega de RunFood/i)).toBeInTheDocument();
+      expect(await screen.findByText('Quedó de ayer')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Anotar reposición' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Anotar gasto' })).toBeInTheDocument();
+    });
+
+    it('con el cierre cerrado muestra el panel de caja chica sin botones y no duplica caja chica en salidas', async () => {
+      asHead();
+
+      vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: {
+          data: {
+            ...mockCerradoDeclaration,
+            salidas: [
+              { id: 1, tipo: 'pago_efectivo', etiqueta: 'Gasto en efectivo', a_quien: 'Hielo', monto: 10, es_mio: true },
+              { id: 2, tipo: 'gasto_caja_chica', etiqueta: 'Gasto de caja chica', a_quien: 'Gas', monto: 12, es_mio: true },
+              { id: 3, tipo: 'caja_chica', etiqueta: 'Reposición de caja chica', a_quien: '', monto: 50, es_mio: false },
+            ],
+          },
+        },
+      });
+      vi.spyOn(cashCloseClient, 'getPettyCashDay').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: {
+          fecha: '2026-12-15',
+          configurado: true,
+          saldoAnterior: 100,
+          ingresos: 50,
+          egresos: 12,
+          saldo: 138,
+          movimientos: [
+            { id: 2, tipo: 'egreso', detalle: 'Gas', monto: 12, registrado_por: 'Daniel', hora: '14:05', es_mio: true },
+          ],
+          mensaje: '',
+        },
+      });
+
+      render(<CashDeclarationView />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Resumen declarado')).toBeInTheDocument();
+      });
+
+      expect(await screen.findByText('Quedó de ayer')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Anotar reposición' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Anotar gasto' })).toBeNull();
+
+      // CashOutflowsSection mantiene Gasto en efectivo, pero no repite Gas ni Reposición de caja chica
+      expect(screen.getByText('Gasto en efectivo')).toBeInTheDocument();
+      expect(screen.queryByText('Gasto de caja chica')).toBeNull();
+      expect(screen.queryByText('Reposición de caja chica')).toBeNull();
+    });
+  });
 });

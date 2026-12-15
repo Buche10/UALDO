@@ -7,9 +7,10 @@ import CashOutflowDialog from './CashOutflowDialog';
 // Brief 72p_fix: anular siempre pide un motivo escrito por el jefe.
 const MIN_MOTIVO = 3;
 const MAX_MOTIVO = 200;
+const PETTY_CASH_KINDS = new Set(['caja_chica', 'gasto_caja_chica']);
 
 export default function CashOutflowsSection({ salidas = [], fecha, isClosed = false, onChanged }) {
-  const items = normalizeOutflows(salidas);
+  const items = normalizeOutflows(salidas).filter((item) => !PETTY_CASH_KINDS.has(item.tipo));
   const [showDialog, setShowDialog] = useState(false);
   const [confirmVoidId, setConfirmVoidId] = useState(null);
   const [voidMotivo, setVoidMotivo] = useState('');

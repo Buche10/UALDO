@@ -60,17 +60,15 @@ describe('App component login flow and notifications integration', () => {
   });
 
   it('navega desde un aviso de cierre_caja con fecha valida (2026-10-05) y abre el detalle del dia', async () => {
+    const ownerUser = {
+      id: 1,
+      name: 'Carlos Dueño',
+      capabilities: { is_owner: true },
+    };
+    localStorage.setItem('ualdo_user', JSON.stringify(ownerUser));
     vi.spyOn(auth, 'isAuthenticated').mockReturnValue(true);
-    vi.spyOn(auth, 'getUser').mockReturnValue({
-      id: 1,
-      name: 'Carlos Dueño',
-      capabilities: { is_owner: true }
-    });
-    vi.spyOn(auth, 'fetchMe').mockResolvedValue({
-      id: 1,
-      name: 'Carlos Dueño',
-      capabilities: { is_owner: true }
-    });
+    vi.spyOn(auth, 'getUser').mockReturnValue(ownerUser);
+    vi.spyOn(auth, 'fetchMe').mockResolvedValue(ownerUser);
 
     vi.spyOn(apiClient, 'request').mockImplementation((path) => {
       if (path === '/notifications/unread-count') {
@@ -129,17 +127,15 @@ describe('App component login flow and notifications integration', () => {
   });
 
   it('un aviso con params.fecha malicioso ("javascript:alert(1)") abre la lista sin fecha', async () => {
+    const ownerUser = {
+      id: 1,
+      name: 'Carlos Dueño',
+      capabilities: { is_owner: true },
+    };
+    localStorage.setItem('ualdo_user', JSON.stringify(ownerUser));
     vi.spyOn(auth, 'isAuthenticated').mockReturnValue(true);
-    vi.spyOn(auth, 'getUser').mockReturnValue({
-      id: 1,
-      name: 'Carlos Dueño',
-      capabilities: { is_owner: true }
-    });
-    vi.spyOn(auth, 'fetchMe').mockResolvedValue({
-      id: 1,
-      name: 'Carlos Dueño',
-      capabilities: { is_owner: true }
-    });
+    vi.spyOn(auth, 'getUser').mockReturnValue(ownerUser);
+    vi.spyOn(auth, 'fetchMe').mockResolvedValue(ownerUser);
 
     vi.spyOn(apiClient, 'request').mockImplementation((path) => {
       if (path === '/notifications/unread-count') {

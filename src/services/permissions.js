@@ -46,6 +46,7 @@ export const ABILITIES = Object.freeze({
   MEAT_KITCHEN_WITHDRAW: 'meat.kitchen.withdraw',
   MEAT_SHEET_FILL: 'meat.sheet.fill',
   MEAT_KITCHEN_EXPECTED: 'meat.kitchen.expected',
+  MEAT_INVENTORY_VIEW: 'meat.inventory.view',
   INVENTORY_INGRESOS_REGISTER: 'inventory.ingresos.register',
   INVENTORY_INGRESOS_APPROVE: 'inventory.ingresos.approve',
 });
@@ -136,14 +137,64 @@ export function isFrontlineEmployee(user) {
 }
 
 /**
- * Determina si el usuario puede abrir la pestaña "Más" de la PWA (Brief 69p).
- * Solo ordena la pantalla: los permisos siguen resolviéndose en el motor.
+ * Determina si el usuario puede abrir la pestaña "Más" de la PWA (Brief 73p).
+ * Solo la ven la dueña (capabilities.is_owner) y la administración (owner o admin).
+ * Función pura: no lee almacenamiento.
  *
  * @param {object|null} user
  * @returns {boolean}
  */
 export function canOpenMoreMenu(user) {
-  return !isFrontlineEmployee(user);
+  if (!user) return false;
+  if (user?.capabilities?.is_owner) return true;
+  const role = user?.capabilities?.role || user?.role;
+  return role === ROLES.OWNER || role === ROLES.ADMIN;
+}
+
+/**
+ * Determina si el usuario ve la pestaña propia "Caja" (Brief 73p).
+ * Solo el jefe de salón con cash.register y sin cash.review.
+ * Función pura: no lee almacenamiento.
+ *
+ * @param {object|null} user
+ * @returns {boolean}
+ */
+export function canOpenCashTab(user) {
+  if (!user) return false;
+  const role = user?.capabilities?.role || user?.role;
+  if (role !== ROLES.LOUNGE_HEAD) return false;
+  return can(user, ABILITIES.CASH_REGISTER) && !can(user, ABILITIES.CASH_REVIEW);
+}
+
+/**
+ * Determina si el usuario ve la pestaña "Carnes" (Brief 73p).
+ * Se muestra con meat.sheet.fill, meat.kitchen.expected o meat.inventory.view.
+ * Función pura: no lee almacenamiento.
+ *
+ * @param {object|null} user
+ * @returns {boolean}
+ */
+export function canOpenMeatTab(user) {
+  return canAny(user, [
+    ABILITIES.MEAT_SHEET_FILL,
+    ABILITIES.MEAT_KITCHEN_EXPECTED,
+    ABILITIES.MEAT_INVENTORY_VIEW,
+  ]);
+}
+
+/**
+ * Determina si el usuario ve las pestañas Control e Historial de Carnes (Brief 73p).
+ * Se muestran con meat.kitchen.expected o meat.inventory.view.
+ * Función pura: no lee almacenamiento.
+ *
+ * @param {object|null} user
+ * @returns {boolean}
+ */
+export function canSeeMeatControl(user) {
+  return canAny(user, [
+    ABILITIES.MEAT_KITCHEN_EXPECTED,
+    ABILITIES.MEAT_INVENTORY_VIEW,
+  ]);
 }
 
 /**

@@ -7,6 +7,7 @@ import CashCloseNotReady from './CashCloseNotReady';
 import CashDeclarationForm from './CashDeclarationForm';
 import CashDeclarationSummary from './CashDeclarationSummary';
 import CashOutflowsSection from './CashOutflowsSection';
+import PettyCashPanel from './PettyCashPanel';
 import DeclarationNotice from './DeclarationNotice';
 import { getDeclarationBadge } from './declarationHelpers';
 
@@ -142,6 +143,9 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
           </div>
         )}
       </div>
+
+      {/* Caja chica no depende de RunFood: va arriba y siempre visible (Brief 74p). */}
+      <PettyCashPanel fecha={selectedDate} isClosed={isClosedOrReview} />
 
       {resultMessage && (
         <DeclarationNotice tone={estado === 'cerrado' ? 'success' : 'warning'} role="status">{resultMessage}</DeclarationNotice>

@@ -20,9 +20,9 @@ function extractFieldErrors(res) {
   return mapped;
 }
 
-export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
+export default function CashOutflowDialog({ fecha, onClose, onSaved, kindFijo = null }) {
   const clientUuidRef = useRef(generateClientUuid());
-  const [kind, setKind] = useState('pago_efectivo');
+  const [kind, setKind] = useState(() => kindFijo || 'pago_efectivo');
   const [counterparty, setCounterparty] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -107,18 +107,20 @@ export default function CashOutflowDialog({ fecha, onClose, onSaved }) {
         {error && <DeclarationNotice>{error}</DeclarationNotice>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <DialogField id="outflow_kind" label="Tipo">
-            <select
-              id="outflow_kind"
-              className="form-input"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-            >
-              {OUTFLOW_KINDS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </DialogField>
+          {!kindFijo && (
+            <DialogField id="outflow_kind" label="Tipo">
+              <select
+                id="outflow_kind"
+                className="form-input"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                {OUTFLOW_KINDS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </DialogField>
+          )}
 
           <DialogField
             id="outflow_counterparty"
