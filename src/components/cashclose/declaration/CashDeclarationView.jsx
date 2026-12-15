@@ -170,19 +170,19 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
             onChanged={() => fetchDeclaration(selectedDate)}
           />
         </div>
-      ) : (
+      ) : declaration ? (
+        // Sin declaración (error de carga) no se pinta el formulario: el error ya se ve
+        // arriba y el aviso de actualizar Ualdo confundiría al jefe.
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <CashDeclarationForm declaration={declaration} fecha={selectedDate} onSuccess={handleSuccess} />
-          {declaration && (
-            <CashOutflowsSection
-              salidas={salidasList}
-              fecha={fechaVista}
-              isClosed={false}
-              onChanged={() => fetchDeclaration(selectedDate)}
-            />
-          )}
+          <CashOutflowsSection
+            salidas={salidasList}
+            fecha={fechaVista}
+            isClosed={false}
+            onChanged={() => fetchDeclaration(selectedDate)}
+          />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

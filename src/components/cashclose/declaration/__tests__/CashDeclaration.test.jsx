@@ -195,6 +195,24 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
     });
   });
 
+  describe('Error al cargar el cierre (auditoría 72p_fix)', () => {
+    it('muestra solo el error, sin formulario ni aviso de actualizar Ualdo', async () => {
+      asHead();
+      vi.spyOn(cashCloseClient, 'getDeclaration').mockResolvedValue({
+        ok: false,
+        status: 500,
+        error: 'No se pudo cargar la información del cierre.',
+      });
+
+      render(<CashDeclarationView />);
+
+      expect(await screen.findByText('No se pudo cargar la información del cierre.')).toBeInTheDocument();
+      expect(screen.queryByText('Actualiza Ualdo para declarar este cierre.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Enviar cierre')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Efectivo contado/i)).not.toBeInTheDocument();
+    });
+  });
+
   describe('Selector de fecha y vistas cerrada / revisión', () => {
     it('alterna entre Hoy y Ayer consultando getDeclaration', async () => {
       asHead();
@@ -326,8 +344,8 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(container.querySelectorAll('input')).toHaveLength(11);
 
       // Los grupos solo titulan el bloque; Decoración conserva su ayuda
-      expect(screen.getByText('tarjetas')).toBeInTheDocument();
-      expect(screen.getByText('transferencias')).toBeInTheDocument();
+      expect(screen.getByText('Tarjetas')).toBeInTheDocument();
+      expect(screen.getByText('Transferencias')).toBeInTheDocument();
       expect(screen.getByText('Decoración')).toBeInTheDocument();
       expect(screen.getByText('Lo cobrado por decoración (efectivo, tarjeta y transferencia)')).toBeInTheDocument();
 
@@ -521,8 +539,8 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       );
 
       expect(screen.getByLabelText(/Efectivo contado/i)).toBeInTheDocument();
-      expect(screen.getByText('tarjetas')).toBeInTheDocument();
-      expect(screen.getByText('transferencias')).toBeInTheDocument();
+      expect(screen.getByText('Tarjetas')).toBeInTheDocument();
+      expect(screen.getByText('Transferencias')).toBeInTheDocument();
       expect(screen.getByText('Decoración')).toBeInTheDocument();
       expect(screen.getByLabelText('Propinas')).toBeInTheDocument();
       expect(screen.queryByText(/Pedidos Ya/i)).not.toBeInTheDocument();
