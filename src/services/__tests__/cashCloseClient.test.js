@@ -720,4 +720,45 @@ describe('cashCloseClient', () => {
       expect(invalid.error).toBe('No se pudo leer la caja chica.');
     });
   });
+
+  describe('declarar antes de RunFood (Brief 75p)', () => {
+    it('getDeclaration normaliza runfood_recibido falso, verdadero y ausente', async () => {
+      vi.spyOn(apiClient, 'request')
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: { fecha: '2026-12-15', runfood_recibido: false } } })
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: { fecha: '2026-12-15', runfood_recibido: true } } })
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: { fecha: '2026-12-15' } } });
+
+      const r1 = await getDeclaration('hoy');
+      expect(r1.data.data.runfood_recibido).toBe(false);
+
+      const r2 = await getDeclaration('hoy');
+      expect(r2.data.data.runfood_recibido).toBe(true);
+
+      const r3 = await getDeclaration('hoy');
+      expect(r3.data.data.runfood_recibido).toBe(true);
+    });
+
+    it('submitDeclaration reconoce esperando_runfood y conserva message', async () => {
+      vi.spyOn(apiClient, 'request').mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: {
+          status: 'esperando_runfood',
+          message: 'Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.',
+          data: { fecha: '2026-12-15', runfood_recibido: false },
+        },
+      });
+
+      const res = await submitDeclaration('hoy', {
+        efectivo_contado: '185.00',
+        propinas: '0',
+        medios: [{ medio: 'credito', monto: '486.37' }],
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.waitingRunfood).toBe(true);
+      expect(res.statusText).toBe('esperando_runfood');
+      expect(res.message).toBe('Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.');
+    });
+  });
 });

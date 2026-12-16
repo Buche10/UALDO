@@ -305,6 +305,20 @@ export async function getDeclaration(fecha) {
     return { ok: false, status: 404, notReady: true };
   }
 
+  if (res.ok) {
+    const raw = res.data?.data ?? res.data;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const normalized = {
+        ...raw,
+        runfood_recibido: raw.runfood_recibido === undefined ? true : Boolean(raw.runfood_recibido),
+      };
+      return {
+        ...res,
+        data: res.data?.data ? { ...res.data, data: normalized } : normalized,
+      };
+    }
+  }
+
   return res;
 }
 
@@ -422,6 +436,15 @@ export async function submitDeclaration(fecha, data = {}) {
       error: res.data?.message || res.error || RECOUNT_MESSAGE,
       medio: res.data?.medio,
       data: res.data
+    };
+  }
+
+  if (res.ok && res.data?.status === 'esperando_runfood') {
+    return {
+      ...res,
+      waitingRunfood: true,
+      statusText: 'esperando_runfood',
+      message: res.data?.message || 'Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.',
     };
   }
 

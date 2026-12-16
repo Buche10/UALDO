@@ -8,6 +8,7 @@ import CashDeclarationForm from './CashDeclarationForm';
 import CashDeclarationSummary from './CashDeclarationSummary';
 import CashOutflowsSection from './CashOutflowsSection';
 import PettyCashPanel from './PettyCashPanel';
+import WaitingRunfoodCard from './WaitingRunfoodCard';
 import DeclarationNotice from './DeclarationNotice';
 import { getDeclarationBadge } from './declarationHelpers';
 
@@ -20,6 +21,7 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const [notReady, setNotReady] = useState(false);
   const [error, setError] = useState(null);
   const [resultMessage, setResultMessage] = useState(null);
+  const [editingWaitingCount, setEditingWaitingCount] = useState(false);
 
   const fetchDeclaration = useCallback(async (fechaToLoad) => {
     if (!canRegister) return;
@@ -49,10 +51,12 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   const handleDateChange = (newDate) => {
     setSelectedDate(newDate);
     setResultMessage(null);
+    setEditingWaitingCount(false);
   };
 
   const handleSuccess = (msg) => {
     setResultMessage(msg);
+    setEditingWaitingCount(false);
     fetchDeclaration(selectedDate);
   };
 
@@ -74,7 +78,10 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
   }
 
   const estado = declaration?.estado || 'borrador';
-  const badge = notReady ? getDeclarationBadge('esperando_runfood') : getDeclarationBadge(estado);
+  const runfoodRecibido = declaration?.runfood_recibido !== false;
+  const waitingRunfood = Boolean(declaration) && !runfoodRecibido && estado === 'borrador';
+  const alreadyDeclaredWaiting = waitingRunfood && declaration?.declared_by !== null && declaration?.declared_by !== undefined;
+  const badge = (notReady || waitingRunfood) ? getDeclarationBadge('esperando_runfood') : getDeclarationBadge(estado);
   const isClosedOrReview = estado === 'cerrado' || estado === 'revision';
   const declaredBy = typeof declaration?.declared_by === 'object' ? declaration.declared_by?.name : declaration?.declared_by;
   const mediosList = Array.isArray(declaration?.medios) ? declaration.medios : [];
@@ -178,7 +185,16 @@ export default function CashDeclarationView({ onBack, fechaInicial = null }) {
         // Sin declaración (error de carga) no se pinta el formulario: el error ya se ve
         // arriba y el aviso de actualizar Ualdo confundiría al jefe.
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <CashDeclarationForm declaration={declaration} fecha={selectedDate} onSuccess={handleSuccess} />
+          {waitingRunfood && (!alreadyDeclaredWaiting || editingWaitingCount) && (
+            <DeclarationNotice tone="warning">
+              RunFood todavía no cierra la caja. Puedes declarar ahora: Ualdo compara tu conteo cuando llegue.
+            </DeclarationNotice>
+          )}
+          {alreadyDeclaredWaiting && !editingWaitingCount ? (
+            <WaitingRunfoodCard declaration={declaration} onEdit={() => setEditingWaitingCount(true)} />
+          ) : (
+            <CashDeclarationForm declaration={declaration} fecha={selectedDate} onSuccess={handleSuccess} />
+          )}
           <CashOutflowsSection
             salidas={salidasList}
             fecha={fechaVista}

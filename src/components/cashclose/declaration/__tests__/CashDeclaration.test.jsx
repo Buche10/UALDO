@@ -771,4 +771,63 @@ describe('CashDeclarationView & CashDeclarationForm (Brief 35p)', () => {
       expect(screen.queryByText('Reposición de caja chica')).toBeNull();
     });
   });
+
+  describe('Declarar antes de RunFood (Brief 75p)', () => {
+    it('sin RunFood muestra el formulario con aviso, envía y permite corregir el conteo', async () => {
+      asHead();
+
+      const waitingEmpty = {
+        ...mockBorradorDeclaration,
+        runfood_recibido: false,
+        declared_by: null,
+        propinas: null,
+        medios: MEDIOS_CIEGOS,
+      };
+      const waitingDeclared = {
+        ...mockBorradorDeclaration,
+        runfood_recibido: false,
+        declared_by: 'Daniel',
+        propinas: 5,
+        medios: [
+          { medio: 'efectivo', etiqueta: 'efectivo', esperado: null, declarado: 185, diferencia: null, medios: [{ medio: 'efectivo', etiqueta: 'Efectivo', declarado: 185 }] },
+          { medio: 'tarjetas', etiqueta: 'tarjetas', esperado: null, declarado: 486.37, diferencia: null, medios: [{ medio: 'credito', etiqueta: 'Crédito', declarado: 486.37 }, { medio: 'debito', etiqueta: 'Débito', declarado: 0 }, { medio: 'diners', etiqueta: 'Diners', declarado: 0 }] },
+          { medio: 'transferencias', etiqueta: 'transferencias', esperado: null, declarado: 0, diferencia: null, medios: [{ medio: 'pichincha', etiqueta: 'Pichincha', declarado: 0 }, { medio: 'de_una', etiqueta: 'De Una', declarado: 0 }, { medio: 'internacional', etiqueta: 'Internacional', declarado: 0 }] },
+          { medio: 'decoracion', etiqueta: 'decoración', esperado: null, declarado: 0, diferencia: null, medios: [{ medio: 'decoracion_efectivo', etiqueta: 'En efectivo', declarado: 0 }, { medio: 'decoracion_tarjeta', etiqueta: 'Con tarjeta', declarado: 0 }, { medio: 'decoracion_transferencia', etiqueta: 'Por transferencia', declarado: 0 }] },
+        ],
+      };
+
+      vi.spyOn(cashCloseClient, 'getDeclaration')
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: waitingEmpty } })
+        .mockResolvedValueOnce({ ok: true, status: 200, data: { data: waitingDeclared } });
+
+      vi.spyOn(cashCloseClient, 'submitDeclaration').mockResolvedValue({
+        ok: true,
+        status: 200,
+        waitingRunfood: true,
+        statusText: 'esperando_runfood',
+        message: 'Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.',
+        data: { status: 'esperando_runfood', data: waitingDeclared },
+      });
+
+      render(<CashDeclarationView />);
+
+      expect(await screen.findByText(/RunFood todavía no cierra la caja\. Puedes declarar ahora/i)).toBeInTheDocument();
+      expect(screen.getByText('Esperando a RunFood')).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText(/Efectivo contado/i), { target: { value: '185.00' } });
+      fireEvent.change(screen.getByLabelText('Crédito'), { target: { value: '486.37' } });
+      fireEvent.change(screen.getByLabelText('Propinas'), { target: { value: '5.00' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar cierre' }));
+
+      expect(await screen.findByText('Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.')).toBeInTheDocument();
+      expect(screen.getByText('Ya enviaste tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.')).toBeInTheDocument();
+
+      const corregirBtn = screen.getByRole('button', { name: 'Corregir conteo' });
+      fireEvent.click(corregirBtn);
+
+      expect(await screen.findByLabelText(/Efectivo contado/i)).toHaveValue('185');
+      expect(screen.getByLabelText('Crédito')).toHaveValue('486.37');
+      expect(screen.getByLabelText('Propinas')).toHaveValue('5');
+    });
+  });
 });
