@@ -81,6 +81,12 @@ export default function CashDeclarationForm({ declaration, fecha, onSuccess }) {
     setIsSubmitting(false);
 
     if (res.ok) {
+      if (res.waitingRunfood || res.data?.status === 'esperando_runfood') {
+        onSuccess?.(
+          res.message || res.data?.message || 'Guardé tu conteo. Ualdo lo compara cuando llegue el cierre de RunFood.'
+        );
+        return;
+      }
       const isRev = res.data?.data?.estado === 'revision' || res.data?.estado === 'revision';
       onSuccess?.(isRev ? 'Cierre en revisión.' : 'Cierre enviado. Cuadró.');
       return;
