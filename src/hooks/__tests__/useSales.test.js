@@ -164,4 +164,53 @@ describe('useSales hook', () => {
       });
     });
   });
+  describe('toques repetidos en Actualizar', () => {
+    it('no lanza otra tanda de consultas mientras la anterior sigue en curso', async () => {
+      const pending = () => new Promise(() => {});
+      const summarySpy = vi.spyOn(salesClient, 'getSalesSummary').mockImplementation(pending);
+      const hoursSpy = vi.spyOn(salesClient, 'getSalesHours').mockImplementation(pending);
+      const todaySpy = vi.spyOn(salesClient, 'getSalesToday').mockImplementation(pending);
+      const itemsSpy = vi.spyOn(salesClient, 'getSalesItems').mockImplementation(pending);
+
+      const { result } = renderHook(() => useSales());
+      await waitFor(() => expect(itemsSpy).toHaveBeenCalledTimes(1));
+
+      act(() => {
+        result.current.reloadAll();
+        result.current.reloadAll();
+        result.current.reloadAll();
+      });
+
+      expect(summarySpy).toHaveBeenCalledTimes(1);
+      expect(hoursSpy).toHaveBeenCalledTimes(1);
+      expect(todaySpy).toHaveBeenCalledTimes(1);
+      expect(itemsSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('vuelve a consultar cuando la carga anterior terminó', async () => {
+      const summarySpy = vi.spyOn(salesClient, 'getSalesSummary').mockResolvedValue({ ok: true, data: {} });
+      vi.spyOn(salesClient, 'getSalesHours').mockResolvedValue({ ok: true, data: {} });
+      const todaySpy = vi.spyOn(salesClient, 'getSalesToday').mockResolvedValue({ ok: true, data: null });
+      const itemsSpy = vi.spyOn(salesClient, 'getSalesItems').mockResolvedValue({
+        ok: true,
+        data: { data: [], meta: { current_page: 1, last_page: 1, total: 0 } }
+      });
+
+      const { result } = renderHook(() => useSales());
+      await waitFor(() => {
+        expect(result.current.summary.loading).toBe(false);
+        expect(result.current.hours.loading).toBe(false);
+        expect(result.current.today.loading).toBe(false);
+        expect(result.current.items.loading).toBe(false);
+      });
+
+      act(() => {
+        result.current.reloadAll();
+      });
+
+      await waitFor(() => expect(itemsSpy).toHaveBeenCalledTimes(2));
+      expect(summarySpy).toHaveBeenCalledTimes(2);
+      expect(todaySpy).toHaveBeenCalledTimes(2);
+    });
+  });
 });

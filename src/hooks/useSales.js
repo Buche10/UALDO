@@ -92,6 +92,9 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
 
   const rangeRequestRef = useRef(0);
   const todayRequestRef = useRef(0);
+  // Consultas en curso: los toques repetidos no lanzan otra tanda mientras tanto.
+  const rangePendingRef = useRef(0);
+  const todayPendingRef = useRef(false);
 
   // Carga del resumen y horas en paralelo, cancelando respuestas viejas si el rango cambia
   const loadRangeData = useCallback(async (range) => {
@@ -100,6 +103,10 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
     }
 
     const reqId = ++rangeRequestRef.current;
+    rangePendingRef.current = 2;
+    const settle = () => {
+      if (reqId === rangeRequestRef.current) rangePendingRef.current -= 1;
+    };
     setSummaryLoading(true);
     setSummaryError(null);
     setHoursLoading(true);
@@ -107,6 +114,7 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
 
     getSalesSummary(range).then((res) => {
       if (reqId !== rangeRequestRef.current) return;
+      settle();
       setSummaryLoading(false);
       if (res.ok) {
         setSummaryData(res.data);
@@ -117,6 +125,7 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
 
     getSalesHours(range).then((res) => {
       if (reqId !== rangeRequestRef.current) return;
+      settle();
       setHoursLoading(false);
       if (res.ok) {
         setHoursData(res.data);
@@ -129,11 +138,13 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
   // Carga de la foto parcial de hoy
   const loadTodayData = useCallback(async () => {
     const reqId = ++todayRequestRef.current;
+    todayPendingRef.current = true;
     setTodayLoading(true);
     setTodayError(null);
 
     const res = await getSalesToday();
     if (reqId !== todayRequestRef.current) return;
+    todayPendingRef.current = false;
 
     setTodayLoading(false);
     if (res.ok) {
@@ -178,20 +189,29 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
     errorMessage: 'No se pudieron cargar los artículos vendidos.'
   });
 
-  const reloadSummary = useCallback(() => {
+  // Recargas a pedido del usuario: se ignoran si esa consulta sigue en curso.
+  const reloadRange = useCallback(() => {
+    if (rangePendingRef.current > 0) return;
     loadRangeData(activeRange);
   }, [activeRange, loadRangeData]);
 
-  const reloadHours = useCallback(() => {
-    loadRangeData(activeRange);
-  }, [activeRange, loadRangeData]);
+  const reloadToday = useCallback(() => {
+    if (todayPendingRef.current) return;
+    loadTodayData();
+  }, [loadTodayData]);
 
   const itemsReload = items.reload;
-  const reloadAll = useCallback(() => {
-    loadRangeData(activeRange);
-    loadTodayData();
+  const itemsLoading = items.loading;
+  const reloadItems = useCallback(() => {
+    if (itemsLoading) return;
     itemsReload();
-  }, [activeRange, loadRangeData, loadTodayData, itemsReload]);
+  }, [itemsLoading, itemsReload]);
+
+  const reloadAll = useCallback(() => {
+    reloadRange();
+    reloadToday();
+    reloadItems();
+  }, [reloadRange, reloadToday, reloadItems]);
 
   return {
     preset,
@@ -205,21 +225,21 @@ export function useSales({ initialPreset = SALES_PRESETS.DAYS_7, section = 'vent
       data: summaryData,
       loading: summaryLoading,
       error: summaryError,
-      reload: reloadSummary
+      reload: reloadRange
     },
     hours: {
       data: hoursData,
       loading: hoursLoading,
       error: hoursError,
-      reload: reloadHours
+      reload: reloadRange
     },
     today: {
       data: todayData,
       loading: todayLoading,
       error: todayError,
-      reload: loadTodayData
+      reload: reloadToday
     },
-    items,
+    items: { ...items, reload: reloadItems },
     reloadAll
   };
 }

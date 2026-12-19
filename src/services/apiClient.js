@@ -1,4 +1,10 @@
 import { getSettings } from './storage';
+import {
+  remainingPauseSeconds,
+  startRateLimitPause,
+  rateLimitedResult,
+  clearRateLimitPauses,
+} from './rateLimit';
 
 export const UNAUTHORIZED_SESSION_MESSAGE = 'Tu sesión terminó o tu cargo cambió. Inicia sesión otra vez.';
 // El motor registra el canal "app" de lo anotado cuando llega esta cabecera (Brief 59).
@@ -44,6 +50,7 @@ export const setStoredUser = (user) => {
 };
 
 export const clearAuthSession = () => {
+  clearRateLimitPauses();
   try {
     localStorage.removeItem('ualdo_token');
     localStorage.removeItem('ualdo_user');
@@ -98,6 +105,15 @@ const withAuthHeader = (headers = {}) => {
   return { ...headers, Authorization: `Bearer ${token}` };
 };
 
+/**
+ * Respuesta 429 del motor: inicia la pausa del grupo de rutas y devuelve un
+ * aviso en español con los segundos de espera, en vez del texto del servidor.
+ */
+const handleRateLimited = (path, response) => {
+  const seconds = startRateLimitPause(path, response.headers?.get?.('retry-after') ?? null);
+  return rateLimitedResult(seconds);
+};
+
 export const request = async (path, options = {}) => {
   const {
     method = 'GET',
@@ -112,6 +128,9 @@ export const request = async (path, options = {}) => {
   } catch (err) {
     return { ok: false, status: 0, error: err.message, isNetworkError: true };
   }
+
+  const pausedSeconds = remainingPauseSeconds(path);
+  if (pausedSeconds > 0) return rateLimitedResult(pausedSeconds);
 
   const reqHeaders = withAuthHeader({
     ...UALDO_CLIENT_HEADERS,
@@ -140,6 +159,10 @@ export const request = async (path, options = {}) => {
     if (response.status === 401) {
       handleUnauthorized();
       return { ok: false, status: 401, error: UNAUTHORIZED_SESSION_MESSAGE };
+    }
+
+    if (response.status === 429) {
+      return handleRateLimited(path, response);
     }
 
     let data = null;
@@ -199,6 +222,9 @@ export const requestBlob = async (path, options = {}) => {
     return { ok: false, status: 0, error: err.message };
   }
 
+  const pausedSeconds = remainingPauseSeconds(path);
+  if (pausedSeconds > 0) return rateLimitedResult(pausedSeconds);
+
   const reqHeaders = withAuthHeader({ ...UALDO_CLIENT_HEADERS });
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
@@ -214,6 +240,10 @@ export const requestBlob = async (path, options = {}) => {
     if (response.status === 401) {
       handleUnauthorized();
       return { ok: false, status: 401, error: UNAUTHORIZED_SESSION_MESSAGE };
+    }
+
+    if (response.status === 429) {
+      return handleRateLimited(path, response);
     }
 
     if (!response.ok) {
@@ -255,6 +285,9 @@ export const uploadFile = async (path, file, fieldName = 'file', options = {}) =
     return { ok: false, status: 0, error: err.message, isNetworkError: true };
   }
 
+  const pausedSeconds = remainingPauseSeconds(path);
+  if (pausedSeconds > 0) return rateLimitedResult(pausedSeconds);
+
   const reqHeaders = withAuthHeader({
     ...UALDO_CLIENT_HEADERS,
     Accept: 'application/json',
@@ -279,6 +312,10 @@ export const uploadFile = async (path, file, fieldName = 'file', options = {}) =
     if (response.status === 401) {
       handleUnauthorized();
       return { ok: false, status: 401, error: UNAUTHORIZED_SESSION_MESSAGE };
+    }
+
+    if (response.status === 429) {
+      return handleRateLimited(path, response);
     }
 
     let data = null;
